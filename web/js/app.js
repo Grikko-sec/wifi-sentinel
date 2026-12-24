@@ -5,6 +5,8 @@ const api = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new 
 const fmtB = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? (n / 1024).toFixed(0) + " KB" : Math.round(n || 0) + " B";
 const fmtT = t => t ? new Date(t * 1000).toLocaleString("ko-KR", { hour12: false }) : "-";
 const fmtHM = t => new Date(t * 1000).toLocaleTimeString("ko-KR", { hour12: false });
+const ST_CLS = { "미확인": "t-주의", "확인 중": "t-정보", "정상": "t-ok", "조치 완료": "t-ok" };
+const stTag = s => `<span class="tag ${ST_CLS[s] || "t-mute"}">${esc(s)}</span>`;
 const sevTag = s => `<span class="tag t-${esc(s)}">${esc(s)}</span>`;
 const PAGES = [
   ["dash", '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>', "대시보드"],
@@ -21,10 +23,13 @@ const PAGES = [
   ["reports", '<path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/>', "통계 및 리포트"],
   ["settings", '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', "설정"]];
 let page = (location.hash || "#dash").slice(1), stats = null, selEvent = null, timer = null;
-const COLORS = { "TLS": "#2f7de1", "DNS": "#7fb0ee", "UDP": "#b9d3f5", "TCP": "#7c7c82", "ICMP": "#a9a9ae", "ARP": "#d08a2e", "기타": "#cfcfd4" };
+const COLORS = { "TLS": "#0a7aff", "DNS": "#32ade6", "UDP": "#5e5ce6", "TCP": "#34c759", "ICMP": "#ff9f0a", "ARP": "#ff6482", "기타": "#a1a1a6" };
 
+const GROUPS = [["모니터링", ["dash", "packets", "conns", "procs"]], ["보안", ["events", "enc", "ips"]], ["네트워크", ["network", "scan", "speed", "dns"]], ["관리", ["reports", "settings"]]];
+const TINT = { dash: "blue", packets: "green", conns: "indigo", procs: "gray", events: "red", enc: "green", ips: "orange", network: "blue", scan: "blue", speed: "indigo", dns: "teal", reports: "orange", settings: "gray" };
+const icon = (id, cls = "") => `<i class="ico c-${TINT[id]} ${cls}"><svg viewBox="0 0 24 24" aria-hidden="true">${PAGES.find(p => p[0] === id)[1]}</svg></i>`;
 function nav() {
-  $("#nav").innerHTML = PAGES.map(([id, ic, t]) => `<a data-p="${id}" class="${id === page ? "on" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${t}</a>`).join("");
+  $("#nav").innerHTML = GROUPS.map(([g, ids]) => `<div class="gh">${g}</div>` + ids.map(id => `<a data-p="${id}" class="${id === page ? "on" : ""}">${icon(id)}${PAGES.find(p => p[0] === id)[2]}${id === "events" && stats?.events_unreviewed ? `<span class="badge">${stats.events_unreviewed}</span>` : ""}</a>`).join("")).join("");
   $("#title").textContent = (PAGES.find(p => p[0] === page) || PAGES[0])[2];
   document.querySelectorAll("#nav a").forEach(a => a.onclick = () => { location.hash = a.dataset.p; });
 }
@@ -35,7 +40,9 @@ function applyTheme(pref) {
   document.documentElement.dataset.theme = pref === "system" ? (mq.matches ? "dark" : "light") : pref;
   document.querySelectorAll("#theme button").forEach(b => b.classList.toggle("on", b.dataset.t === pref));
   if (typeof draw === "function" && stats) draw();
+  window.pywebview?.api?.set_theme?.(pref);
 }
+window.addEventListener("pywebviewready", () => applyTheme(themePref));
 let themePref = "system"; try { themePref = localStorage.theme || "system"; } catch { }
 if (!["light", "dark", "system"].includes(themePref)) themePref = "system";
 document.querySelectorAll("#theme button").forEach(b => b.onclick = () => { themePref = b.dataset.t; try { localStorage.theme = themePref } catch { } applyTheme(themePref); });
@@ -54,8 +61,8 @@ function lineChart(cv, series) {
   series.forEach(s => {
     if (s.data.length < 2) return; const n = s.data.length;
     const pts = s.data.map((v, i) => [L + W * i / (n - 1), T + H - H * v / max]);
-    c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = s.color; c.lineWidth = 2; c.stroke();
-    c.lineTo(pts[n - 1][0], T + H); c.lineTo(L, T + H); c.closePath(); c.globalAlpha = .15; c.fillStyle = s.color; c.fill(); c.globalAlpha = 1;
+    c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = s.color; c.lineWidth = 2; c.lineJoin = "round"; c.stroke();
+    c.lineTo(pts[n - 1][0], T + H); c.lineTo(L, T + H); c.closePath(); const g = c.createLinearGradient(0, T, 0, T + H); g.addColorStop(0, s.color); g.addColorStop(1, "transparent"); c.globalAlpha = .28; c.fillStyle = g; c.fill(); c.globalAlpha = 1;
   });
   if (series[0]?.labels) { c.fillStyle = cssv("--mute"); const lb = series[0].labels; [0, .25, .5, .75, 1].forEach(f => { const i = Math.round((lb.length - 1) * f); if (lb[i]) c.textAlign = f === 1 ? "right" : f === 0 ? "left" : "center"; c.fillText(lb[i], L + W * f, h - 6); c.textAlign = "left"; }); }
 }
@@ -76,10 +83,10 @@ function protoParts(st) {
 function chrome() {
   if (!stats) return; const cap = stats.capture, n = stats.network || {};
   const st = $("#state"), bad = cap.status === "error", rep = cap.status === "replay";
-  st.className = "pill " + (bad ? "bad" : rep ? "warn" : "ok"); st.textContent = bad ? "캡처 장애" : rep ? "샘플/재생 모드" : cap.status === "running" ? "모니터링 중" : "중지됨";
+  st.className = "pill " + (bad ? "bad" : rep ? "warn" : cap.status === "running" ? "ok" : "mute"); st.textContent = bad ? "캡처 장애" : rep ? "샘플/재생 모드" : cap.status === "running" ? "모니터링 중" : "중지됨";
   const b = $("#banner"); b.hidden = !(bad || (cap.packets_dropped > cap.packets_seen * 0.01));
   b.innerHTML = bad ? `<b>패킷 캡처 실패</b> — ${esc(cap.error || "원인 불명")} ${cap.needs_permission ? `<button class="primary" id="grantBtn" style="margin-left:10px">캡처 권한 설정</button>` : ""}` : `패킷 드롭 ${cap.packets_dropped}건 발생 (큐 ${cap.queue_depth}). 부하가 높습니다.`;
-  const ok = (v, bad) => `<b${bad ? ' style="color:var(--bad)"' : ""}>${v}</b>`;
+  const ok = (v, bad) => `<b class="tag ${bad ? "t-높음" : v === "정상" ? "t-ok" : v === "학습 중" ? "t-정보" : "t-mute"}">${v}</b>`;
   $("#engine").innerHTML = `<div><span>패킷 수집</span>${ok(bad ? "오류" : "정상", bad)}</div><div><span>분석 엔진</span>${ok("정상")}</div><div><span>탐지 엔진</span>${ok(stats.learning ? "학습 중" : "정상")}</div><div><span>PCAP 링</span>${ok(cap.ring === "running" ? "정상" : cap.ring || "-", cap.ring === "error")}</div>`;
   nav();
 }
@@ -99,12 +106,12 @@ V.dash = async () => {
   const parts = protoParts(stats);
   $("#view").innerHTML = `
   <div class="card wifi">
-    ${[["SSID", n.ssid || (n.location_status === "authorized" ? "미확인" : "미확인 (위치 권한 필요)")], ["인터페이스", n.interface], ["IP 주소(내부)", n.local_ip], ["게이트웨이", n.gateway_ip], ["DNS", (n.dns || []).join(", ")], ["신호 강도", n.rssi != null ? `${n.rssi} dBm (${sigLabel(n.rssi)})` : "-"], ["채널", n.channel ? `${n.channel} (${n.band || "?"})` : "-"], ["링크", n.link_up ? "연결됨" : "끊김"]].map(([k, v]) => `<div class="it"><small>${k}</small><b>${esc(v || "-")}</b></div>`).join("")}</div>
+    ${[["SSID", n.ssid || (n.location_status === "authorized" ? "미확인" : "미확인 (위치 권한 필요)")], ["인터페이스", n.interface], ["IP 주소(내부)", n.local_ip], ["게이트웨이", n.gateway_ip], ["DNS", (n.dns || []).join(", ")], ["신호 강도", n.rssi != null ? `${n.rssi} dBm (${sigLabel(n.rssi)})` : "-"], ["채널", n.channel ? `${n.channel} (${n.band || "?"})` : "-"], ["링크", n.link_up ? "연결됨" : "끊김"]].map(([k, v]) => `<div class="it"><small>${k}</small><b class="${k === "링크" ? (n.link_up ? "on" : "off") : k === "신호 강도" && n.rssi != null ? (n.rssi >= -60 ? "on" : n.rssi >= -70 ? "mid" : "off") : ""}">${esc(v || "-")}</b></div>`).join("")}</div>
   <div class="grid g4">
-    <div class="card kpi"><div><small>초당 패킷 (PPS)</small><b>${stats.pps}</b><small id="totpk">총 ${stats.total_packets.toLocaleString()} 패킷</small></div></div>
-    <div class="card kpi"><div><small>활성 연결(플로우)</small><b>${stats.active_flows}</b><small>현재</small></div></div>
-    <div class="card kpi${stats.events_unreviewed ? " red" : ""}"><div><small>이상 이벤트 (24시간)</small><b>${stats.events_24h}</b><small>미확인 ${stats.events_unreviewed}건</small></div></div>
-    <div class="card kpi"><div><small>수신 / 송신</small><b>${fmtB(stats.bps_in)} / ${fmtB(stats.bps_out)}</b><small>초당 (최근 5초)</small></div></div></div>
+    <div class="card kpi">${icon("packets", "big")}<div><small>초당 패킷 (PPS)</small><b>${stats.pps}</b><small id="totpk">총 ${stats.total_packets.toLocaleString()} 패킷</small></div></div>
+    <div class="card kpi">${icon("conns", "big")}<div><small>활성 연결(플로우)</small><b>${stats.active_flows}</b><small>현재</small></div></div>
+    <div class="card kpi${stats.events_unreviewed ? " red" : ""}">${icon("events", "big")}<div><small>이상 이벤트 (24시간)</small><b>${stats.events_24h}</b><small>미확인 ${stats.events_unreviewed}건</small></div></div>
+    <div class="card kpi">${icon("speed", "big")}<div><small>수신 / 송신</small><b>${fmtB(stats.bps_in)} / ${fmtB(stats.bps_out)}</b><small>초당 (최근 5초)</small></div></div></div>
   <div class="grid g2">
     <div class="card"><h3>실시간 트래픽 <small>(네트워크 사용량)</small></h3><canvas id="chart"></canvas><div class="row muted" style="justify-content:center"><span class="key"><i style="background:var(--accent)"></i>수신</span><span class="key"><i style="background:var(--send)"></i>송신</span></div></div>
     <div class="card"><h3>프로토콜 분포 <small>(패킷 기준)</small></h3><div class="donut"><canvas id="donut"></canvas><div class="legend" id="legend">${legendHtml(parts)}</div></div></div>
@@ -178,7 +185,7 @@ function flowTable(fl) {
 }
 function evDetail(e) {
   const o = e.evidence || {}, ob = o.observed || {};
-  return `<div class="row"><b style="font-size:16px">${esc(e.title)} (${esc(e.rule_id)})</b>${sevTag(e.severity)}<span class="tag t-mute">${e.score}/100</span><span class="tag t-mute">${esc(e.status)}</span></div>
+  return `<div class="row"><b style="font-size:16px">${esc(e.title)} (${esc(e.rule_id)})</b>${sevTag(e.severity)}<span class="tag t-mute">${e.score}/100</span>${stTag(e.status)}</div>
   <div class="grid evd" style="margin:10px 0 0"><div>
    <dl class="kv"><dt>발생 시각</dt><dd>${fmtT(e.first_seen)}${e.count > 1 ? ` (반복 ${e.count}회, 마지막 ${fmtT(e.last_seen)})` : ""}</dd><dt>로컬/외부</dt><dd>${esc(e.local_ip || "-")} ↔ ${esc(e.remote_ip || "-")}${e.remote_port ? ":" + e.remote_port : ""}</dd><dt>프로세스</dt><dd>${esc(e.process || "미확인")}${(o.process_info || []).map(pi => `<div style="margin-top:4px"><span class="mono" title="${esc(pi.path)}">${esc(pi.path || "경로 미확인")}</span> ${signTag(pi)}</div>`).join("")}</dd><dt>요약</dt><dd>${esc(e.summary)}</dd>
    <dt>PCAP</dt><dd>${e.pcap_path ? `<a href="/api/events/${e.id}/pcap" style="color:var(--accent)">증거 PCAP 내보내기</a>` : '<span class="muted">없음 (캡처 중이 아니거나 추출 전)</span>'}</dd></dl></div>
@@ -229,7 +236,7 @@ V.packets = async () => {
   const load = async force => {
     if (page !== "packets" || (V._ppause && force !== true)) return; const qs = new URLSearchParams({ limit: 1000, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
     const ps = await api("/api/packets?" + qs);
-    $("#plist").innerHTML = ps.length ? `<table><tr><th>시각</th><th>방향</th><th>출발지</th><th>목적지</th><th>도메인</th><th>프로토콜</th><th>크기</th><th>프로세스</th></tr>${ps.map(p => `<tr class="click" data-id="${p.id}"><td>${fmtHM(p.ts)}</td><td>${p.direction === "out" ? "↑" : p.direction === "in" ? "↓" : "·"}</td><td class="mono">${esc(p.src)}${p.sport ? ":" + p.sport : ""}</td><td class="mono">${esc(p.dst)}${p.dport ? ":" + p.dport : ""}</td><td class="mono" title="${esc(p.remote_name || p.remote_guess || "")}">${esc(p.remote_name || (p.remote_guess ? p.remote_guess + " (추정)" : ""))}</td><td>${esc(p.l7 || p.proto)}</td><td>${p.length}</td><td title="${esc(p.process || "")}">${esc(p.process || "미확인")}</td></tr>`).join("")}</table>` : `<div class="empty">${Object.values(f).some(Boolean) ? "조건에 맞는 패킷이 최근 버퍼에 없습니다. 해당 사이트에 다시 접속해 보세요." : "표시할 패킷이 없습니다 (캡처 상태를 확인하세요)"}</div>`;
+    $("#plist").innerHTML = ps.length ? `<table><tr><th>시각</th><th>방향</th><th>출발지</th><th>목적지</th><th>도메인</th><th>프로토콜</th><th>크기</th><th>프로세스</th></tr>${ps.map(p => `<tr class="click" data-id="${p.id}"><td>${fmtHM(p.ts)}</td><td><b class="dir-${p.direction}">${p.direction === "out" ? "↑" : p.direction === "in" ? "↓" : "·"}</b></td><td class="mono">${esc(p.src)}${p.sport ? ":" + p.sport : ""}</td><td class="mono">${esc(p.dst)}${p.dport ? ":" + p.dport : ""}</td><td class="mono" title="${esc(p.remote_name || p.remote_guess || "")}">${esc(p.remote_name || (p.remote_guess ? p.remote_guess + " (추정)" : ""))}</td><td><span class="tag p-${esc(p.l7 || p.proto)}">${esc(p.l7 || p.proto)}</span></td><td>${p.length}</td><td title="${esc(p.process || "")}">${esc(p.process || "미확인")}</td></tr>`).join("")}</table>` : `<div class="empty">${Object.values(f).some(Boolean) ? "조건에 맞는 패킷이 최근 버퍼에 없습니다. 해당 사이트에 다시 접속해 보세요." : "표시할 패킷이 없습니다 (캡처 상태를 확인하세요)"}</div>`;
     const skip = !Object.values(f).some(Boolean) && !force && V._plast && ps.length ? Math.max(0, ps[ps.length - 1].id - V._plast - 1) : 0;
     V._plast = ps.length ? ps[0].id : 0;
     $("#fstat").textContent = ps.length ? `${skip ? `너무 빨라 화면에서 건너뜀 ${skip}개(검색으로 찾을 수 있음) · ` : ""}${ps.length}개 표시 · 최신 ${Math.max(0, Math.round(Date.now() / 1000 - ps[0].ts))}초 전 · 표시 범위 약 ${Math.round(Math.max(0, ps[0].ts - ps[ps.length - 1].ts))}초 분량` : "";
@@ -257,7 +264,7 @@ V.events = async () => {
   const load = async () => { if (page !== "events") return; Object.assign(f, { severity: $("#es")?.value ?? f.severity, rule: $("#er")?.value ?? f.rule, status: $("#et")?.value ?? f.status, q: $("#eq")?.value ?? f.q, info: $("#eil") ? $("#eil").checked : f.info });
     const { info, ...qs } = f; if (!info && !qs.severity && !qs.rule) qs.hide_info = 1;       // 기본은 참고용(정보) 이벤트 숨김
     const evs = await api("/api/events?" + new URLSearchParams(Object.fromEntries(Object.entries(qs).filter(([, v]) => v)))); const cur = V._ecur && evs.find(e => e.id === V._ecur) ? await api("/api/events/" + V._ecur) : null;
-    $("#elist").innerHTML = evs.length ? `<table><tr><th>시각</th><th>등급</th><th>규칙</th><th>요약</th><th>상태</th><th>PCAP</th></tr>${evs.map(e => `<tr class="click ${e.id === V._ecur ? "sel" : ""}" data-id="${e.id}"><td>${fmtHM(e.last_seen)}</td><td>${sevTag(e.severity)}</td><td>${esc(e.rule_id)}</td><td class="sum" title="${esc(e.summary)}">${esc(e.summary).slice(0, 40)}${e.count > 1 ? ` ×${e.count}` : ""}</td><td>${esc(e.status)}</td><td>${e.pcap_path ? "있음" : ""}</td></tr>`).join("")}</table>` : '<div class="empty">이벤트가 없습니다</div>';
+    $("#elist").innerHTML = evs.length ? `<table><tr><th>시각</th><th>등급</th><th>규칙</th><th>요약</th><th>상태</th><th>PCAP</th></tr>${evs.map(e => `<tr class="click ${e.id === V._ecur ? "sel" : ""}" data-id="${e.id}"><td>${fmtHM(e.last_seen)}</td><td>${sevTag(e.severity)}</td><td>${esc(e.rule_id)}</td><td class="sum" title="${esc(e.summary)}">${esc(e.summary).slice(0, 40)}${e.count > 1 ? ` ×${e.count}` : ""}</td><td>${stTag(e.status)}</td><td>${e.pcap_path ? "있음" : ""}</td></tr>`).join("")}</table>` : '<div class="empty">이벤트가 없습니다</div>';
     $("#edet").innerHTML = cur ? evDetail(cur) : '<div class="empty">이벤트를 선택하세요</div>'; bindDetail();
     document.querySelectorAll("#elist tr.click").forEach(r => r.onclick = async () => { V._ecur = +r.dataset.id; await ack(V._ecur); load(); }); };
   $("#view").innerHTML = `<div class="card"><div class="bar">${sel("es", ["정보", "주의", "높음", "긴급"], f.severity)}${sel("er", ["PORTSCAN-001", "DNS-001", "DNS-002", "ARP-001", "FLOW-001", "TRAFFIC-001", "BEACON-001", "TCP-001", "BRUTE-001", "HOSTSWEEP-001", "SUSPORT-001", "CLEARTEXT-001", "CRED-001"], f.rule)}${sel("et", ["미확인", "확인 중", "정상", "조치 완료"], f.status)}<input id="eq" placeholder="검색" value="${esc(f.q)}"><label class="muted"><input type="checkbox" id="eil" ${f.info ? "checked" : ""}> 정보 등급 포함</label><button class="primary" id="ego">조회</button><button id="eack">모두 확인 처리</button></div>
@@ -387,30 +394,64 @@ function armQuit(btn, idle) {
     document.body.innerHTML = '<div style="margin:auto;text-align:center;color:var(--mute)"><h2 style="color:var(--text)">WiFi Sentinel 이 종료되었습니다</h2>감시가 중지되었습니다. 다시 사용하려면 앱을 실행하세요.</div>';
   };
 }
-const bgCard = b => !b.supported ? `<div class="card"><h3>백그라운드 · 종료</h3><p class="muted">메뉴바 상주·알림·자동 시작·종료 버튼은 앱(.app)으로 실행할 때만 사용할 수 있습니다.</p></div>` :
-  `<div class="card"><h3>백그라운드 · 종료</h3><p class="muted">창을 닫아도 감시를 계속하고 메뉴바 아이콘에서 상태/미확인 개수를 확인합니다. 완전히 끝내려면 메뉴바의 <b>종료</b>, 아래 버튼, 또는 ⌘Q 를 사용하세요. Dock 아이콘을 누르면 창이 다시 열립니다.</p>
-   <div class="row" style="margin-top:10px"><label><input type="checkbox" data-bg="keep_running" ${b.keep_running ? "checked" : ""}> 창을 닫아도 백그라운드 유지</label>
-   <label title="${b.login_supported ? "" : "앱(.app)으로 실행할 때만 사용 가능"}"><input type="checkbox" data-bg="login_item" ${b.login_item ? "checked" : ""} ${b.login_supported ? "" : "disabled"}> 로그인 시 자동 시작 (창 없이 메뉴바에서)</label></div>
-   <div class="row" style="margin-top:10px"><label><input type="checkbox" data-bg="notify" ${b.notify ? "checked" : ""}> macOS 알림</label><label>최소 등급 <select data-bg="notify_min">${["정보", "주의", "높음", "긴급"].map(x => `<option ${x === b.notify_min ? "selected" : ""}>${x}</option>`).join("")}</select></label><button id="bgt">테스트 알림</button><span class="spacer"></span><button id="bgq" class="quit-btn">⏻ 앱 종료</button></div></div>`;
-const secretRow = (name, label, st) => `<div class="row" style="margin-top:8px"><label style="min-width:90px">${label}</label><input type="password" data-si="${name}" size="36" autocomplete="off" placeholder="${st[name] ? "설정됨 — 바꾸려면 새 값 입력" : "미설정"}"><button data-sv="${name}" class="primary">저장</button>${st[name] ? `<button data-sd="${name}">삭제</button>` : ""}<span class="tag ${st[name] ? "t-ok" : "t-mute"}">${st[name] ? "설정됨" : "미설정"}</span></div>`;
+// 탐지 규칙 설명: [규칙, 설명(현재 값으로 문장 생성), 조절 항목 [키, 이름, 단위, 화면 배율]]
+const RULES = [
+  ["로그인 정보 보호", [
+    ["CRED-001", () => "비밀번호 같은 로그인 정보가 암호화 없이 나갈 때"],
+    ["CLEARTEXT-001", () => "FTP·Telnet·POP3·IMAP처럼 암호화하지 않는 방식으로 접속할 때"],
+    ["BRUTE-001", c => `누군가 이 Mac에 ${c.window_s}초 안에 ${c.attempts}번 이상 로그인 접속을 시도할 때`, [["attempts", "시도 횟수", "번"], ["window_s", "시간", "초"]]]]],
+  ["침입 및 스캔", [
+    ["PORTSCAN-001", c => `한 기기의 포트 ${c.ports}개 이상을 ${c.window_s}초 안에 두드릴 때`, [["ports", "포트 수", "개"], ["window_s", "시간", "초"]]],
+    ["HOSTSWEEP-001", c => `${c.window_s}초 안에 기기 ${c.hosts}대 이상에 같은 포트로 접속할 때`, [["hosts", "기기 수", "대"], ["window_s", "시간", "초"]]],
+    ["ARP-001", () => "같은 IP의 기기 주소(MAC)가 바뀔 때. 공유기 사칭 징후일 수 있음"],
+    ["SUSPORT-001", () => "백도어·Tor 등에 자주 쓰이는 포트로 접속할 때"]]],
+  ["평소와 다른 통신", [
+    ["TRAFFIC-001", c => `한 곳과 1분에 ${c.min_mb_per_min}MB 이상, 평소의 ${c.factor}배 넘게 주고받을 때`, [["min_mb_per_min", "1분 통신량", "MB"], ["factor", "평소 대비", "배"]]],
+    ["BEACON-001", c => `같은 곳에 일정한 간격으로 ${c.min_samples}번 이상 접속할 때`, [["min_samples", "반복 횟수", "번"], ["min_interval_s", "최소 간격", "초"], ["max_cv", "간격 오차", "%", 100]]],
+    ["DNS-001", c => `1분에 DNS 질의가 ${c.min_per_min}건 이상, 평소의 ${c.factor}배를 넘을 때`, [["min_per_min", "1분 질의 수", "건"], ["factor", "평소 대비", "배"]]],
+    ["DNS-002", c => `길거나 무작위 같은 도메인을 ${c.window_s}초 안에 ${c.count}번 이상 찾을 때`, [["count", "횟수", "번"], ["window_s", "시간", "초"], ["min_len", "이름 길이", "자"], ["min_entropy", "무작위 정도", ""]]],
+    ["TCP-001", c => `1분에 ${c.min_packets}개 이상 오간 TCP 중 ${+(c.bad_ratio * 100).toFixed(1)}% 이상이 실패하거나 재전송될 때`, [["min_packets", "최소 패킷", "개"], ["bad_ratio", "실패 비율", "%", 100]]],
+    ["FLOW-001", () => "지금까지 접속한 적 없는 외부 서버에 처음 접속할 때"]]]];
+const li = (t, sub, ctl) => `<div class="li"><div class="lt">${t}${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
+const sw = (attrs, on, label) => `<input type="checkbox" aria-label="${label}" ${attrs} ${on ? "checked" : ""}>`;
+const sevSel = (attrs, v) => `<select ${attrs}>${["정보", "주의", "높음", "긴급"].map(x => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("")}</select>`;
+const onoff = v => `<span class="tag ${v ? "t-ok" : "t-mute"}">${v ? "켜짐" : "꺼짐"}</span>`;
+const section = (t, body, note) => `<section class="set"><h3>${t}</h3><div class="card list">${body}</div>${note ? `<p class="note">${note}</p>` : ""}</section>`;
+const secretRow = (name, label, st) => li(label, "", `<span class="tag ${st[name] ? "t-ok" : "t-mute"}">${st[name] ? "설정됨" : "미설정"}</span><input type="password" data-si="${name}" size="24" autocomplete="off" placeholder="${st[name] ? "바꾸려면 새 값 입력" : "값 입력"}"><button data-sv="${name}">저장</button>${st[name] ? `<button data-sd="${name}">삭제</button>` : ""}`);
+const ruleRow = (s, [id, desc, fields]) => { const c = s.detectors[id]; if (!c) return "";
+  return `<div class="li rule"><div class="lt">${esc(s.titles[id] || id)}<small>${desc(c)}</small></div>${fields ? `<button class="ghost more" data-more="${id}" aria-expanded="${V._ropen === id}">조절</button>` : ""}${sw(`data-r="${id}"`, c.enabled, esc(s.titles[id] || id) + " 사용")}
+   ${fields ? `<div class="adj" ${V._ropen === id ? "" : "hidden"}>${fields.map(([k, n, u, m = 1]) => `<label>${n} <input type="number" min="0" step="any" data-rk="${id}" data-k="${k}" data-m="${m}" value="${+(c[k] * m).toFixed(2)}"> ${u}</label>`).join("")}<span class="muted">규칙 번호 ${id}</span></div>` : ""}</div>`; };
+const TABS = {
+  rules: ["탐지 규칙", s => `<p class="note">아래 상황이 보이면 이상 탐지 이벤트로 기록합니다. 바꾸면 바로 적용되고 저장됩니다.</p>` + RULES.map(([g, rs]) => section(g, rs.map(x => ruleRow(s, x)).join(""))).join("")],
+  alerts: ["알림", (s, b) => { const t = s.telegram;
+    return section("macOS 알림", b.supported ? li("이 Mac에 알림 표시", "", `<button id="bgt">테스트</button>${sw('data-bg="notify"', b.notify, "macOS 알림")}`) + li("알림 받을 최소 등급", "", sevSel('data-bg="notify_min"', b.notify_min)) : li("앱으로 실행할 때만 사용할 수 있습니다", "", ""))
+      + section("Telegram 알림", li("Telegram으로 알림 받기", "", `<button id="tt">테스트 전송</button>${sw('data-t="enabled"', t.enabled, "Telegram 알림")}`) + li("알림 받을 최소 등급", "", sevSel('data-t="min_severity"', t.min_severity)) + li("조용한 시간", "이 시간에는 긴급만 보냄", `<input data-t="quiet_hours" size="12" placeholder="23:00-07:00" value="${esc(t.quiet_hours)}">`) + li("같은 알림 다시 보내지 않기", "", `<input type="number" min="0" step="any" data-t="dedupe_seconds" value="${+(t.dedupe_seconds / 60).toFixed(1)}"> 분`), "이 네 항목은 앱을 다시 켜면 처음 값으로 돌아갑니다.")
+      + section("Telegram 연결 정보", secretRow("TELEGRAM_BOT_TOKEN", "봇 토큰", s.secrets) + secretRow("TELEGRAM_CHAT_ID", "Chat ID", s.secrets), "이 Mac의 보안 파일에만 저장하고 화면이나 로그에는 표시하지 않습니다."); }],
+  lookup: ["외부 조회", s => section("IP 평판 (AbuseIPDB)", secretRow("ABUSEIPDB_API_KEY", "API 키", s.secrets) + li("오늘 조회", "", `${s.reputation_calls_today} / ${s.enrichment.abuseipdb_daily_limit}회`) + li("이벤트의 외부 IP 자동 조회", "", onoff(s.enrichment.reputation_auto)) + li("IP 위치 조회", "", onoff(s.enrichment.geoip)), "무료 키는 abuseipdb.com에서 받을 수 있습니다. 조회한 IP는 외부 서비스로 전송됩니다. 자동 조회와 위치 조회는 설정 파일(settings.yaml)에서 바꿉니다.")],
+  app: ["앱", (s, b) => (b.supported ? section("실행", li("창을 닫아도 계속 감시", "메뉴바 아이콘에서 상태를 볼 수 있음", sw('data-bg="keep_running"', b.keep_running, "창을 닫아도 계속 감시")) + li("로그인할 때 자동 시작", b.login_supported ? "창 없이 메뉴바에서 시작" : "설치된 앱에서만 사용 가능", sw(`data-bg="login_item" ${b.login_supported ? "" : "disabled"}`, b.login_item, "로그인할 때 자동 시작"))) : section("실행", li("백그라운드 실행과 자동 시작은 앱으로 실행할 때만 사용할 수 있습니다", "", "")))
+      + section("권한", li("위치 권한", "Wi-Fi 이름을 표시하는 데 필요", `<span class="tag ${s.location_status === "authorized" ? "t-ok" : "t-주의"}">${esc(LOC[s.location_status] || s.location_status)}</span>`))
+      + (b.supported ? section("종료", li("앱 완전히 종료", "감시도 함께 멈춤", '<button id="bgq" class="quit-btn">앱 종료</button>')) : "")],
+  store: ["저장 및 정보", s => section("보관 기간", [["연결·DNS 기록", s.retention.flows_days], ["이상 탐지 이벤트", s.retention.events_days], ["통계", s.retention.stats_days], ["네트워크 변경", s.retention.network_days], ["처리 이력", s.retention.audit_days], ["증거 패킷(PCAP)", s.pcap.evidence_retention_days]].map(([k, d]) => li(k, "", `${d}일`)).join(""), "기간이 지난 기록은 자동으로 지웁니다.")
+      + section("패킷 저장", li("최근 패킷 임시 보관", "가득 차면 오래된 것부터 덮어씀", `${s.pcap.ring_file_size_kb / 1000}MB × ${s.pcap.ring_files}개`) + li("이벤트 증거로 남기는 구간", "", `이전 ${s.pcap.pre_seconds}초 · 이후 ${s.pcap.post_seconds}초`) + li("증거 최대 용량", "", `${s.pcap.evidence_max_mb}MB`))
+      + section("동작 정보", li("감시 중인 인터페이스", "", esc(s.interface)) + li("앱 내부 주소", "이 Mac에서만 접속 가능", `<span class="mono">${esc(s.bind)}</span>`) + li("평소 상태 학습 기간", "이 기간에는 신규 외부 목적지를 기록하지 않음", `${s.baseline.learning_hours}시간`) + li("로그 파일", `<span class="mono">${esc(s.log_dir)}/sentinel.log</span>`, ""), "이 화면의 값은 설정 파일(settings.yaml)에서 바꾼 뒤 앱을 다시 시작하면 적용됩니다.")]};
 V.settings = async () => {
-  const s = await api("/api/settings"), t = s.telegram, bgs = await api("/api/background");
-  $("#view").innerHTML = `<div class="card"><h3>탐지 규칙 <small>(임계값은 즉시 적용·저장됨)</small></h3><table><tr><th>규칙</th><th>사용</th><th>임계값</th></tr>${Object.entries(s.detectors).map(([id, c]) => `<tr><td><b>${id}</b> <span class="muted">${esc(s.titles[id] || "")}</span></td><td><input type="checkbox" data-r="${id}" data-k="enabled" ${c.enabled ? "checked" : ""}></td><td>${Object.entries(c).filter(([k]) => k !== "enabled").map(([k, v]) => `${k} <input size="5" data-r="${id}" data-k="${k}" value="${v}">`).join(" ")}</td></tr>`).join("")}</table></div>
-  <div class="card"><h3>Telegram 알림</h3><p class="muted">토큰/Chat ID 는 앱의 보안 파일(.env, 권한 600)에 저장되며 화면·로그·DB 에는 표시되지 않습니다.</p>
-  ${secretRow("TELEGRAM_BOT_TOKEN", "봇 토큰", s.secrets)}${secretRow("TELEGRAM_CHAT_ID", "Chat ID", s.secrets)}
-  <div class="row" style="margin-top:12px"><label><input type="checkbox" id="te" ${t.enabled ? "checked" : ""}> 사용</label><label>최소 등급 <select id="tm">${["정보", "주의", "높음", "긴급"].map(x => `<option ${x === t.min_severity ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>조용한 시간 <input id="tq" size="12" placeholder="23:00-07:00" value="${esc(t.quiet_hours)}"></label><label>중복 억제(초) <input id="td" size="6" value="${t.dedupe_seconds}"></label><button class="primary" id="ts">저장</button><button id="tt">테스트 전송</button></div></div>
-  <div class="card"><h3>IP 평판 (AbuseIPDB)</h3><p class="muted">API 키가 있으면 이벤트의 외부 IP 를 자동 조회해 점수에 반영하고, IP 조회 화면에서 평판을 볼 수 있습니다. 무료 키는 abuseipdb.com 에서 발급받습니다(하루 1,000회). 조회한 IP 는 외부 서비스로 전송됩니다.</p>
-  ${secretRow("ABUSEIPDB_API_KEY", "API 키", s.secrets)}<p class="muted" style="margin-top:10px">오늘 조회 ${s.reputation_calls_today} / ${s.enrichment.abuseipdb_daily_limit}회 · 이벤트 자동 조회 ${s.enrichment.reputation_auto ? "켜짐" : "꺼짐"} · 위치 조회 ${s.enrichment.geoip ? "켜짐" : "꺼짐"} <span class="muted">(config 의 enrichment 로 변경)</span></p></div>
-  ${bgCard(bgs)}
-  <div class="card"><h3>수집/보존</h3><dl class="kv" style="grid-template-columns:180px 1fr"><dt>수집 인터페이스</dt><dd>${esc(s.interface)}</dd><dt>API 바인딩</dt><dd>${esc(s.bind)} (외부 접근 차단)</dd><dt>PCAP 순환</dt><dd>${s.pcap.ring_file_size_kb / 1000}MB × ${s.pcap.ring_files}개, 이벤트 전 ${s.pcap.pre_seconds}초/후 ${s.pcap.post_seconds}초, 증거 상한 ${s.pcap.evidence_max_mb}MB, ${s.pcap.evidence_retention_days}일 보관</dd><dt>DB 보존</dt><dd>플로우/DNS ${s.retention.flows_days}일 · 이벤트 ${s.retention.events_days}일 · 통계 ${s.retention.stats_days}일 · 네트워크 변경 ${s.retention.network_days}일 · 처리 이력 ${s.retention.audit_days}일 <span class="muted">(1시간마다 정리, 하루 1회 DB 공간 회수)</span></dd><dt>로그 파일</dt><dd class="mono">${esc(s.log_dir)}/sentinel.log <span class="muted">(2MB × 5개 순환)</span></dd><dt>위치 권한</dt><dd>${esc(LOC[s.location_status] || s.location_status)}</dd><dt>기준선 학습</dt><dd>${s.baseline.learning_hours}시간 (이 기간엔 신규 목적지 경보 억제)</dd></dl><p class="muted">수집/보존 값은 config/settings.yaml 에서 변경 후 재시작하세요.</p></div>`;
-  document.querySelectorAll("[data-r]").forEach(i => i.onchange = async () => { const v = i.type === "checkbox" ? i.checked : Number(i.value); await api("/api/settings/detectors/" + i.dataset.r, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [i.dataset.k]: v }) }); });
-  $("#ts").onclick = async () => { await api("/api/settings/telegram", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: $("#te").checked, min_severity: $("#tm").value, quiet_hours: $("#tq").value, dedupe_seconds: +$("#td").value }) }); toast("저장했습니다 (앱을 다시 켜기 전까지 유지)"); };
-  $("#tt").onclick = async () => { const r = await api("/api/settings/telegram/test", { method: "POST" }); toast(r.detail); };
-  document.querySelectorAll("[data-bg]").forEach(i => i.onchange = async () => { const v = i.type === "checkbox" ? i.checked : i.value; try { await api("/api/background", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [i.dataset.bg]: v }) }); toast("저장했습니다"); } catch (e) { toast(e.message); V.settings(); } });
-  const bt = $("#bgt"); if (bt) bt.onclick = async () => { try { await api("/api/app/test-notification", { method: "POST" }); toast("테스트 알림을 보냈습니다 (보이지 않으면 시스템 설정 > 알림 에서 허용)"); } catch (e) { toast(e.message); } };
-  const bq = $("#bgq"); if (bq) bq.onclick = armQuit(bq, "⏻ 앱 종료");
-  document.querySelectorAll("[data-sv]").forEach(b => b.onclick = async () => { const n = b.dataset.sv, v = $(`[data-si="${n}"]`).value; if (!v) return toast("값을 입력하세요"); try { await api("/api/settings/secret", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n, value: v }) }); toast("저장했습니다"); V.settings(); } catch (e) { toast(e.message); } });
-  document.querySelectorAll("[data-sd]").forEach(b => b.onclick = async () => { try { await api("/api/settings/secret", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: b.dataset.sd, value: "" }) }); toast("삭제했습니다"); V.settings(); } catch (e) { toast(e.message); } });
+  const s = await api("/api/settings"), bgs = await api("/api/background"), cur = V._stab = TABS[V._stab] ? V._stab : "rules";
+  $("#view").innerHTML = `<div class="setwrap"><div class="tabs" role="tablist">${Object.entries(TABS).map(([k, [t]]) => `<button role="tab" data-tab="${k}" aria-selected="${k === cur}">${t}</button>`).join("")}</div>${TABS[cur][1](s, bgs)}</div>`;
+  const put = (u, body) => api(u, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const save = async (u, body) => { try { await put(u, body); toast("저장했습니다"); } catch (e) { toast("저장 실패: " + e.message); } };
+  const num = i => { const v = i.value === "" ? NaN : Number(i.value); if (v >= 0) return v; toast("0 이상의 숫자를 입력하세요"); V.settings(); return null; };
+  const all = (q, f) => document.querySelectorAll("#view " + q).forEach(f);
+  all("[data-tab]", b => b.onclick = () => { V._stab = b.dataset.tab; V.settings(); });
+  all("[data-more]", b => b.onclick = () => { V._ropen = V._ropen === b.dataset.more ? null : b.dataset.more; V.settings(); });
+  all("[data-r]", i => i.onchange = () => save("/api/settings/detectors/" + i.dataset.r, { enabled: i.checked }));
+  all("[data-rk]", i => i.onchange = async () => { const v = num(i); if (v === null) return; await save("/api/settings/detectors/" + i.dataset.rk, { [i.dataset.k]: +(v / i.dataset.m).toFixed(4) }); V.settings(); });
+  all("[data-t]", i => i.onchange = () => { let v = i.type === "checkbox" ? i.checked : i.value; if (i.type === "number") { v = num(i); if (v === null) return; v = Math.round(v * 60); } save("/api/settings/telegram", { [i.dataset.t]: v }); });
+  all("[data-bg]", i => i.onchange = async () => { await save("/api/background", { [i.dataset.bg]: i.type === "checkbox" ? i.checked : i.value }); V.settings(); });
+  all("[data-sv]", b => b.onclick = async () => { const n = b.dataset.sv, v = $(`[data-si="${n}"]`).value; if (!v) return toast("값을 입력하세요"); await save("/api/settings/secret", { name: n, value: v }); V.settings(); });
+  all("[data-sd]", b => b.onclick = async () => { await save("/api/settings/secret", { name: b.dataset.sd, value: "" }); V.settings(); });
+  if ($("#tt")) $("#tt").onclick = async () => { const r = await api("/api/settings/telegram/test", { method: "POST" }); toast(r.detail); };
+  if ($("#bgt")) $("#bgt").onclick = async () => { try { await api("/api/app/test-notification", { method: "POST" }); toast("테스트 알림을 보냈습니다 (보이지 않으면 시스템 설정 > 알림 에서 허용)"); } catch (e) { toast(e.message); } };
+  const bq = $("#bgq"); if (bq) bq.onclick = armQuit(bq, "앱 종료");
 };
 
 function startTimer(fn, ms) { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) fn().catch(() => { }); }, ms); }
@@ -421,5 +462,5 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 2000);
 }
 function kpiRefresh() { const k = document.querySelectorAll(".kpi b"); if (k.length === 4) { k[0].textContent = stats.pps; k[1].textContent = stats.active_flows; k[2].textContent = stats.events_24h; k[3].textContent = `${fmtB(stats.bps_in)} / ${fmtB(stats.bps_out)}`; const t = $("#totpk"); if (t) t.textContent = `총 ${stats.total_packets.toLocaleString()} 패킷`; const l = $("#legend"); if (l) l.innerHTML = legendHtml(protoParts(stats)); } }
-(async () => { try { const b = await api("/api/background"); if (!b.supported) return; const q = $("#quit"); q.hidden = false; q.onclick = armQuit(q, "⏻ 앱 종료"); } catch { } })();
+(async () => { try { const b = await api("/api/background"); if (!b.supported) return; const q = $("#quit"); q.hidden = false; q.onclick = armQuit(q, "앱 종료"); } catch { } })();
 nav(); render(); connect();

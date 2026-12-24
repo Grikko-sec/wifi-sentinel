@@ -2,7 +2,7 @@
 # 설치용 DMG 생성: dist/WiFi-Sentinel-<버전>-arm64.dmg   (앱을 먼저 빌드한다)
 set -e
 cd "$(dirname "$0")"
-VERSION="${1:-1.0.1}"
+VERSION="${1:-1.0.2}"
 NAME="WiFi Sentinel"
 OUT="dist/WiFi-Sentinel-${VERSION}-arm64.dmg"
 STAGE="$(mktemp -d)/${NAME}"
