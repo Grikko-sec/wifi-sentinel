@@ -3,13 +3,16 @@ from __future__ import annotations
 
 import atexit
 import logging
+import os
 import signal
 import socket
+import ssl
 import sys
 import threading
 import time
 from pathlib import Path
 
+import certifi
 import uvicorn
 import webview
 
@@ -19,6 +22,10 @@ from .background import Background
 from .capture import corewlan
 from .config import load_config
 from .main import Engine
+
+# 빌드한 맥의 Homebrew 인증서 경로가 없는 맥에서도 https(IP 조회·평판·Telegram)가 되도록 앱에 포함된 인증서를 쓴다
+if ssl.get_default_verify_paths().cafile is None:
+    os.environ["SSL_CERT_FILE"] = certifi.where()
 
 
 def _free_port(preferred: int) -> int:
