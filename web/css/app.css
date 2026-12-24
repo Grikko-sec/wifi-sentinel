@@ -1,0 +1,95 @@
+:root{--bg:#07121f;--panel:#0d1c2e;--panel2:#10243a;--line:#1b3550;--text:#e6eef8;--mute:#8aa0b8;--accent:#2ee6c3;--blue:#3b9cff;--warn:#ffb23e;--bad:#ff5c6c;--info:#5aa6ff;--ok:#38d39f}
+[data-theme=light]{--bg:#eef3f8;--panel:#fff;--panel2:#f3f7fb;--line:#d5e0ec;--text:#14263a;--mute:#5b7089;--accent:#0aa88b;--blue:#2477d6;--warn:#c77a00;--bad:#d93a4b;--info:#2a77d4;--ok:#16a06f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;min-height:100vh}
+aside{width:230px;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 6px 12px;border-bottom:1px solid var(--line)}.brand small{display:block;color:var(--mute);font-size:11px}.logo{font-size:26px}
+nav{flex:1;overflow:auto}nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--mute);text-decoration:none;cursor:pointer;margin-bottom:2px}
+nav a:hover{background:var(--panel2);color:var(--text)}nav a.on{background:linear-gradient(90deg,rgba(46,230,195,.25),rgba(46,230,195,.05));color:var(--accent);font-weight:600}
+nav .badge{margin-left:auto;background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:11px}
+.engine{padding:10px;font-size:12px}.engine div{display:flex;justify-content:space-between;padding:2px 0}.ver{color:var(--mute);font-size:11px;padding:0 6px}
+main{flex:1;min-width:0;padding:16px 22px}header{display:flex;align-items:center;gap:14px;margin-bottom:14px}h1{margin:0;font-size:24px}header small{color:var(--mute)}.spacer{flex:1}
+.pill{border:1px solid var(--ok);color:var(--ok);padding:5px 14px;border-radius:20px;background:rgba(56,211,159,.1);font-weight:600}.pill.bad{border-color:var(--bad);color:var(--bad);background:rgba(255,92,108,.1)}.pill.warn{border-color:var(--warn);color:var(--warn);background:rgba(255,178,62,.1)}
+.clock{color:var(--mute)}button,select,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 10px}button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#04251f;border-color:var(--accent);font-weight:600}button.ghost{background:transparent}
+.banner{background:rgba(255,92,108,.12);border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:10px;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.card h3{margin:0 0 10px;font-size:15px}.card h3 small{color:var(--mute);font-weight:400}
+.grid{display:grid;gap:12px;margin-bottom:12px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:1.6fr 1fr 1.1fr}.g2{grid-template-columns:1.4fr 1fr}
+@media(max-width:1200px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+.wifi{display:flex;gap:26px;align-items:center;flex-wrap:wrap}.wifi .it small{display:block;color:var(--mute);font-size:12px}.wifi .it b{font-size:15px}
+.kpi{display:flex;gap:14px;align-items:center}.kpi .ic{width:52px;height:52px;border-radius:12px;background:rgba(46,230,195,.12);display:grid;place-items:center;font-size:24px}.kpi small{color:var(--mute)}.kpi b{display:block;font-size:28px;line-height:1.1}.kpi.red{border-color:rgba(255,92,108,.5);background:linear-gradient(135deg,rgba(255,92,108,.12),var(--panel))}.kpi.red .ic{background:rgba(255,92,108,.15)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}th{color:var(--mute);font-weight:500;font-size:12px;cursor:default}tr.click{cursor:pointer}tr.click:hover,tr.sel{background:var(--panel2)}
+.tag{display:inline-block;white-space:nowrap;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600}.t-긴급,.t-높음{background:rgba(255,92,108,.18);color:var(--bad)}.t-주의{background:rgba(255,178,62,.18);color:var(--warn)}.t-정보{background:rgba(90,166,255,.18);color:var(--info)}.t-ok{background:rgba(56,211,159,.18);color:var(--ok)}.t-mute{background:var(--panel2);color:var(--mute)}
+.ev{display:flex;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}.ev:hover{background:var(--panel2)}.ev .sub{color:var(--mute);font-size:12px}.ev .tm{margin-left:auto;text-align:right;font-size:12px;color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}.bar input{min-width:150px}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:6px 10px}.kv dt{color:var(--mute)}.kv dd{margin:0;word-break:break-all;white-space:normal}
+.box{background:var(--panel2);border-radius:10px;padding:10px 12px;margin-bottom:8px}.box h4{margin:0 0 6px;font-size:13px;color:var(--accent)}
+.legend{display:flex;flex-direction:column;gap:5px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.legend div{display:flex;justify-content:space-between;gap:16px}
+canvas{width:100%;display:block}.donut{display:flex;gap:18px;align-items:center}.empty{color:var(--mute);padding:18px;text-align:center}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}.muted{color:var(--mute)}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+/* 레이아웃 보정: 카드가 옆 카드 높이로 늘어나 생기는 하단 공백/우측 잘림 방지 */
+.grid{align-items:start}.grid>*{min-width:0}.card{min-width:0}
+.box .mono{white-space:normal;word-break:break-all}
+.ev .tm{white-space:nowrap}.ev>div:nth-child(2){flex:1}
+.legend div span{white-space:nowrap}.legend{min-width:150px}
+.donut{flex-wrap:wrap}
+main{padding-bottom:28px}
+/* 대시보드 하단: 연결표는 전체 폭, 상세는 2열로 배치해 잘림/공백 제거 */
+.evd{grid-template-columns:1fr}
+.card>.evd{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+#edet .evd{grid-template-columns:1fr}
+@media(max-width:1200px){.card>.evd{grid-template-columns:1fr}}
+.card:has(table){overflow-x:auto}
+.g2r{grid-template-columns:1fr 1.5fr;align-items:stretch}
+@media(max-width:1200px){.g2r{grid-template-columns:1fr}}
+.g2{align-items:stretch}
+/* 상세: 근거 박스를 2열로, 프로토콜 카드는 가운데 정렬 */
+.card>.evd{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.card>.evd>div:nth-child(2){display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.card>.evd>div:nth-child(2) .box{margin:0}
+.card>.evd>div:nth-child(2) .box:first-child{grid-column:1/-1}
+@media(max-width:1200px){.card>.evd>div:nth-child(2){grid-template-columns:1fr}}
+.donut{justify-content:center;height:calc(100% - 30px)}
+/* 화면 모드 선택 (라이트 / 다크 / 기기 설정) */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;border-radius:0;background:transparent;padding:7px 10px;display:grid;place-items:center;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--text);border-color:var(--line)}
+.seg button.on{background:var(--accent);color:#04251f}
+.seg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* 간격 보정: 카드/블록 사이 세로 간격 확대 (#view 직계 요소는 gap 으로 통일) */
+#view{display:flex;flex-direction:column;gap:20px}
+#view>.grid{margin-bottom:0;gap:18px}
+header{margin-bottom:22px}
+main{padding:20px 26px 36px}
+.card{padding:18px 20px}.card h3{margin:0 0 16px;font-size:15px}
+.bar{margin-bottom:16px;gap:10px}
+th,td{padding:10px 12px}
+.ev{padding:13px 6px}
+.box{padding:12px 14px;margin-bottom:12px}
+.kv{gap:10px 14px}
+.legend{gap:9px}
+.card p.muted{margin:14px 0 0}
+.banner{margin-bottom:18px}
+/* 표 정렬: .ctr = 헤더+셀 중앙, .hctr = 컬럼명만 중앙 */
+/* 모든 표: 컬럼명/데이터 모두 중앙 정렬 */
+table th,table td{text-align:center}
+td.sum{max-width:300px}
+/* 이벤트 요약: 두 표의 컬럼 위치를 맞추고 사이를 띄움 */
+table.fx{table-layout:fixed}
+table.fx th,table.fx td{width:50%}
+table.fx + table.fx{margin-top:26px}
+/* toast / 구분선 */
+#toast{position:fixed;right:24px;bottom:24px;max-width:480px;background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:10px;padding:12px 16px;box-shadow:0 8px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:50}
+#toast.show{opacity:1;transform:none}
+#histBox div{padding:3px 0}
+/* Wi-Fi 연결 정보 줄: 라벨/값 중앙 정렬 + 항목을 줄 전체에 고르게 배치 */
+.card.wifi{justify-content:space-evenly;align-items:center}
+.wifi .it{text-align:center}
+/* 앱 종료 버튼 (사이드바 / 설정) */
+.quit{width:100%;background:transparent;color:var(--mute);border:1px solid var(--line);padding:8px 10px;margin-top:2px}
+.quit:hover,.quit-btn:hover{border-color:var(--bad);color:var(--bad)}
+.quit.armed,.quit-btn.armed{background:var(--bad);border-color:var(--bad);color:#fff}
+.quit[hidden]{display:none}
+
+/* 입력창/셀렉트/버튼 높이 통일 (모든 메뉴 공통). macOS 기본 셀렉트는 더 낮게 그려져서 직접 그린다 */
+select,.bar button,.row button,.bar input:not([type=checkbox]):not([type=radio]),.row input:not([type=checkbox]):not([type=radio]){box-sizing:border-box;height:36px;line-height:20px}
+select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238aa0b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 11px center}

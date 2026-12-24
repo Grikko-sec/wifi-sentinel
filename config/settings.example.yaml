@@ -1,0 +1,48 @@
+# 복사하여 config/settings.yaml 로 사용하세요. (없으면 아래 기본값 사용)
+interface: auto            # auto = Wi-Fi 인터페이스 자동 탐지 (예: en0)
+bind_host: 127.0.0.1       # 외부 접근 시 인증/TLS를 별도 설계한 뒤 변경
+bind_port: 8765
+capture_backend: tcpdump   # tcpdump = macOS 내장(기본, Wireshark 불필요) | tshark = Wireshark 설치 시 선택
+wireshark_dir: /Applications/Wireshark.app/Contents/MacOS
+data_dir: data
+capture_filter: ""         # BPF 필터 (비우면 전체)
+queue_size: 20000          # 패킷 큐 상한 (초과 시 드롭 카운트)
+wifi_poll_seconds: 5
+process_map_seconds: 5
+
+pcap:
+  ring_file_size_kb: 20000     # 파일 1개 크기
+  ring_files: 10               # 순환 파일 수 (상한 = 크기 x 개수)
+  pre_seconds: 30              # 이벤트 전 보존 구간
+  post_seconds: 15             # 이벤트 후 보존 구간
+  evidence_max_mb: 500         # 증거 PCAP 총 용량 상한
+  evidence_retention_days: 14
+
+retention:
+  flows_days: 14
+  events_days: 90
+  stats_days: 30
+  audit_days: 365              # 처리 이력(감사 로그)
+  network_days: 90             # 네트워크 변경/세션 기록
+
+baseline:
+  learning_hours: 24           # 이 시간 동안 FLOW-001 등은 학습만 하고 경보하지 않음
+
+detectors:                     # enabled / 임계값 / 창(window_s) 은 UI에서도 변경 가능
+  PORTSCAN-001: {enabled: true, ports: 20, window_s: 10}
+  DNS-001:      {enabled: true, min_per_min: 200, factor: 3.0}
+  DNS-002:      {enabled: true, min_entropy: 3.6, min_len: 40, count: 5, window_s: 300}
+  ARP-001:      {enabled: true}
+  FLOW-001:     {enabled: true}
+  TRAFFIC-001:  {enabled: true, min_mb_per_min: 100, factor: 5.0}
+  BEACON-001:   {enabled: true, min_samples: 8, max_cv: 0.1, min_interval_s: 5}
+  TCP-001:      {enabled: true, min_packets: 100, bad_ratio: 0.25}
+
+alerts:
+  telegram:
+    enabled: false
+    min_severity: 높음        # 정보 / 주의 / 높음 / 긴급
+    quiet_hours: ""           # 예: "23:00-07:00" (긴급은 예외)
+    dedupe_seconds: 1800
+    max_retries: 3
+  dashboard_url: http://127.0.0.1:8765

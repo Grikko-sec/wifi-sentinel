@@ -1,0 +1,13 @@
+.venv/
+.env
+data/*
+!data/.gitkeep
+logs/*
+__pycache__/
+config/settings.yaml
+dist/
+build/
+*.spec
+.DS_Store
+.pytest_cache/
+.playwright-mcp/
