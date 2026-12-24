@@ -6,13 +6,26 @@ const fmtB = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : n >= 1024 ? 
 const fmtT = t => t ? new Date(t * 1000).toLocaleString("ko-KR", { hour12: false }) : "-";
 const fmtHM = t => new Date(t * 1000).toLocaleTimeString("ko-KR", { hour12: false });
 const sevTag = s => `<span class="tag t-${esc(s)}">${esc(s)}</span>`;
-const PAGES = [["dash", "🏠", "대시보드"], ["packets", "📈", "실시간 패킷"], ["conns", "🔗", "연결 및 세션"], ["procs", "🧩", "프로세스별 통신"],
-  ["events", "🚨", "이상 탐지 이벤트"], ["network", "📶", "Wi-Fi 및 네트워크"], ["scan", "📡", "주변 Wi-Fi"], ["speed", "🚀", "속도 측정"], ["enc", "🔒", "암호화 현황"], ["dns", "🌐", "DNS 분석"], ["ips", "🌍", "IP 조회"], ["reports", "📊", "통계 및 리포트"], ["settings", "⚙️", "설정"]];
+const PAGES = [
+  ["dash", '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>', "대시보드"],
+  ["packets", '<path d="M3 12h4l3-8 4 16 3-8h4"/>', "실시간 패킷"],
+  ["conns", '<path d="M7 8h13l-4-4M17 16H4l4 4"/>', "연결 및 세션"],
+  ["procs", '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>', "프로세스별 통신"],
+  ["events", '<path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/>', "이상 탐지 이벤트"],
+  ["network", '<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 16.5h.01M11 16.5h.01M17 13V5"/>', "Wi-Fi 및 네트워크"],
+  ["scan", '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.5h.01"/>', "주변 Wi-Fi"],
+  ["speed", '<path d="M4 18a9 9 0 1 1 16 0M12 14l4-5"/>', "속도 측정"],
+  ["enc", '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', "암호화 현황"],
+  ["dns", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', "DNS 분석"],
+  ["ips", '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>', "IP 조회"],
+  ["reports", '<path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/>', "통계 및 리포트"],
+  ["settings", '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', "설정"]];
 let page = (location.hash || "#dash").slice(1), stats = null, selEvent = null, timer = null;
-const COLORS = { "TLS": "#2ee6c3", "DNS": "#3b9cff", "UDP": "#ffb23e", "TCP": "#a78bfa", "ICMP": "#c4a3ff", "ARP": "#ff8fa3", "기타": "#8aa0b8" };
+const COLORS = { "TLS": "#2f7de1", "DNS": "#7fb0ee", "UDP": "#b9d3f5", "TCP": "#7c7c82", "ICMP": "#a9a9ae", "ARP": "#d08a2e", "기타": "#cfcfd4" };
 
 function nav() {
-  $("#nav").innerHTML = PAGES.map(([id, ic, t]) => `<a data-p="${id}" class="${id === page ? "on" : ""}"><span>${ic}</span>${t}</a>`).join("");
+  $("#nav").innerHTML = PAGES.map(([id, ic, t]) => `<a data-p="${id}" class="${id === page ? "on" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${t}</a>`).join("");
+  $("#title").textContent = (PAGES.find(p => p[0] === page) || PAGES[0])[2];
   document.querySelectorAll("#nav a").forEach(a => a.onclick = () => { location.hash = a.dataset.p; });
 }
 window.onhashchange = () => { page = (location.hash || "#dash").slice(1); nav(); render(); };
@@ -63,11 +76,11 @@ function protoParts(st) {
 function chrome() {
   if (!stats) return; const cap = stats.capture, n = stats.network || {};
   const st = $("#state"), bad = cap.status === "error", rep = cap.status === "replay";
-  st.className = "pill " + (bad ? "bad" : rep ? "warn" : "ok"); st.textContent = bad ? "● 캡처 장애" : rep ? "● 샘플/재생 모드" : cap.status === "running" ? "● 모니터링 중" : "● 중지됨";
+  st.className = "pill " + (bad ? "bad" : rep ? "warn" : "ok"); st.textContent = bad ? "캡처 장애" : rep ? "샘플/재생 모드" : cap.status === "running" ? "모니터링 중" : "중지됨";
   const b = $("#banner"); b.hidden = !(bad || (cap.packets_dropped > cap.packets_seen * 0.01));
   b.innerHTML = bad ? `<b>패킷 캡처 실패</b> — ${esc(cap.error || "원인 불명")} ${cap.needs_permission ? `<button class="primary" id="grantBtn" style="margin-left:10px">캡처 권한 설정</button>` : ""}` : `패킷 드롭 ${cap.packets_dropped}건 발생 (큐 ${cap.queue_depth}). 부하가 높습니다.`;
-  const ok = (v, bad) => `<b class="${bad ? "" : ""}" style="color:var(--${bad ? "bad" : "ok"})">${v}</b>`;
-  $("#engine").innerHTML = `<div><span>● 패킷 수집</span>${ok(bad ? "오류" : "정상", bad)}</div><div><span>● 분석 엔진</span>${ok("정상")}</div><div><span>● 탐지 엔진</span>${ok(stats.learning ? "학습 중" : "정상")}</div><div><span>● PCAP 링</span>${ok(cap.ring === "running" ? "정상" : cap.ring || "-", cap.ring === "error")}</div>`;
+  const ok = (v, bad) => `<b${bad ? ' style="color:var(--bad)"' : ""}>${v}</b>`;
+  $("#engine").innerHTML = `<div><span>패킷 수집</span>${ok(bad ? "오류" : "정상", bad)}</div><div><span>분석 엔진</span>${ok("정상")}</div><div><span>탐지 엔진</span>${ok(stats.learning ? "학습 중" : "정상")}</div><div><span>PCAP 링</span>${ok(cap.ring === "running" ? "정상" : cap.ring || "-", cap.ring === "error")}</div>`;
   nav();
 }
 $("#banner").addEventListener("click", async e => {
@@ -85,19 +98,19 @@ V.dash = async () => {
   const sel = selEvent ? await api("/api/events/" + selEvent).catch(() => null) : (ev[0] ? await api("/api/events/" + ev[0].id) : null);
   const parts = protoParts(stats);
   $("#view").innerHTML = `
-  <div class="card wifi grid" style="display:flex;margin-bottom:12px"><b style="font-size:18px">📶 Wi-Fi 연결 정보</b>
+  <div class="card wifi">
     ${[["SSID", n.ssid || (n.location_status === "authorized" ? "미확인" : "미확인 (위치 권한 필요)")], ["인터페이스", n.interface], ["IP 주소(내부)", n.local_ip], ["게이트웨이", n.gateway_ip], ["DNS", (n.dns || []).join(", ")], ["신호 강도", n.rssi != null ? `${n.rssi} dBm (${sigLabel(n.rssi)})` : "-"], ["채널", n.channel ? `${n.channel} (${n.band || "?"})` : "-"], ["링크", n.link_up ? "연결됨" : "끊김"]].map(([k, v]) => `<div class="it"><small>${k}</small><b>${esc(v || "-")}</b></div>`).join("")}</div>
   <div class="grid g4">
-    <div class="card kpi"><div class="ic">📈</div><div><small>초당 패킷 (PPS)</small><b>${stats.pps}</b><small id="totpk">총 ${stats.total_packets.toLocaleString()} 패킷</small></div></div>
-    <div class="card kpi"><div class="ic">🔗</div><div><small>활성 연결(플로우)</small><b>${stats.active_flows}</b><small>현재</small></div></div>
-    <div class="card kpi red"><div class="ic">🛡</div><div><small>이상 이벤트 (24시간)</small><b>${stats.events_24h}</b><small>미확인 ${stats.events_unreviewed}건</small></div></div>
-    <div class="card kpi"><div class="ic">⇅</div><div><small>수신 / 송신</small><b style="font-size:22px">${fmtB(stats.bps_in)} / ${fmtB(stats.bps_out)}</b><small>초당 (최근 5초)</small></div></div></div>
+    <div class="card kpi"><div><small>초당 패킷 (PPS)</small><b>${stats.pps}</b><small id="totpk">총 ${stats.total_packets.toLocaleString()} 패킷</small></div></div>
+    <div class="card kpi"><div><small>활성 연결(플로우)</small><b>${stats.active_flows}</b><small>현재</small></div></div>
+    <div class="card kpi${stats.events_unreviewed ? " red" : ""}"><div><small>이상 이벤트 (24시간)</small><b>${stats.events_24h}</b><small>미확인 ${stats.events_unreviewed}건</small></div></div>
+    <div class="card kpi"><div><small>수신 / 송신</small><b>${fmtB(stats.bps_in)} / ${fmtB(stats.bps_out)}</b><small>초당 (최근 5초)</small></div></div></div>
   <div class="grid g2">
-    <div class="card"><h3>실시간 트래픽 <small>(네트워크 사용량)</small></h3><canvas id="chart"></canvas><div class="row muted" style="justify-content:center"><span style="color:var(--accent)">● 수신</span><span style="color:var(--blue)">● 송신</span></div></div>
+    <div class="card"><h3>실시간 트래픽 <small>(네트워크 사용량)</small></h3><canvas id="chart"></canvas><div class="row muted" style="justify-content:center"><span class="key"><i style="background:var(--accent)"></i>수신</span><span class="key"><i style="background:var(--send)"></i>송신</span></div></div>
     <div class="card"><h3>프로토콜 분포 <small>(패킷 기준)</small></h3><div class="donut"><canvas id="donut"></canvas><div class="legend" id="legend">${legendHtml(parts)}</div></div></div>
 </div>
   <div class="grid g2r">
-    <div class="card"><h3>최근 탐지 이벤트 <a class="muted" style="float:right;cursor:pointer;font-size:12px" href="#events">전체 보기 →</a></h3><div id="evbox">${evList(ev)}</div></div>    <div class="card"><h3>실시간 연결 현황 <small>(활성 플로우)</small> <a class="muted" style="float:right;font-size:12px" href="#conns">전체 보기 →</a></h3><div id="flowbox">${flowTable(fl)}</div></div></div>
+    <div class="card"><h3>최근 탐지 이벤트 <a class="muted" style="float:right;cursor:pointer;font-size:12px" href="#events">전체 보기</a></h3><div id="evbox">${evList(ev)}</div></div>    <div class="card"><h3>실시간 연결 현황 <small>(활성 플로우)</small> <a class="muted" style="float:right;font-size:12px" href="#conns">전체 보기</a></h3><div id="flowbox">${flowTable(fl)}</div></div></div>
   <div class="grid">
     <div class="card"><h3>선택한 이벤트 상세 정보</h3>${sel ? evDetail(sel) : '<div class="empty">이벤트를 선택하세요</div>'}</div></div>`;
   document.querySelectorAll(".ev").forEach(e => e.onclick = async () => { selEvent = +e.dataset.id; await ack(selEvent); V.dash(); });
@@ -106,7 +119,7 @@ V.dash = async () => {
 const sigLabel = r => r == null ? "-" : r >= -50 ? "우수" : r >= -60 ? "양호" : r >= -70 ? "보통" : "약함";
 function toast(msg) { let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); } t.textContent = msg; t.className = "show"; clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = ""; }, 3500); }
 const SIGN_CLS = { apple: "t-ok", app_store: "t-ok", developer_id: "t-ok", development: "t-mute", adhoc: "t-주의", unsigned: "t-높음", invalid: "t-높음" };
-const signTag = p => { const st = p.status || p.sign_status, lb = p.label || p.sign_label; return `<span class="tag ${SIGN_CLS[st] || "t-mute"}" title="${esc(p.signer || "")}">${esc(lb || "확인 불가")}</span>${p.suspicious_path ? ' <span class="tag t-주의">⚠ 임시/다운로드 경로</span>' : ""}`; };
+const signTag = p => { const st = p.status || p.sign_status, lb = p.label || p.sign_label; return `<span class="tag ${SIGN_CLS[st] || "t-mute"}" title="${esc(p.signer || "")}">${esc(lb || "확인 불가")}</span>${p.suspicious_path ? ' <span class="tag t-주의">임시/다운로드 경로</span>' : ""}`; };
 const LEVEL = { high: ["t-높음", "높음"], medium: ["t-주의", "주의"], low: ["t-ok", "낮음"] };
 function repHtml(r) {
   if (!r || r.status === "private") return "";
@@ -136,7 +149,7 @@ function allowBox(e) {  // 오탐 처리: 예외 범위 선택 (좁을수록 안
   if (doms[0]) opts.push(["domain", doms[0], `이 도메인의 모든 탐지 (${doms[0]})`]);
   if (procs[0]) opts.push(["process", procs[0], `이 프로세스의 모든 탐지 (${procs[0]})`]);
   opts.push(["rule", e.rule_id, `이 규칙 전체 끄기 (모든 대상) — 비권장`]);
-  return `<div class="box" id="alBox"><h4>⑦ 오탐 처리 — 예외 등록</h4><div class="row"><select id="alScope">${opts.map(([t, v, l], i) => `<option value="${i}" data-t="${t}" data-v="${esc(v)}">${esc(l)}</option>`).join("")}</select>
+  return `<div class="box" id="alBox"><h4>오탐 처리 — 예외 등록</h4><div class="row"><select id="alScope">${opts.map(([t, v, l], i) => `<option value="${i}" data-t="${t}" data-v="${esc(v)}">${esc(l)}</option>`).join("")}</select>
    <select id="alDays"><option value="7">7일</option><option value="30" selected>30일</option><option value="90">90일</option><option value="">영구</option></select><button id="alBtn">예외 등록</button></div>
    <div class="muted" style="font-size:12px;margin-top:6px">범위가 좁을수록 안전합니다. 등록 후에는 같은 조건의 탐지가 이벤트로 남지 않고 '걸러낸 건수'만 집계됩니다.${NEVER.includes(e.rule_id) ? ' <b style="color:var(--warn)">보안상 중요한 규칙입니다 — 정말 정상일 때만 등록하세요.</b>' : ""}</div></div>`;
 }
@@ -158,7 +171,7 @@ async function dashLists() {  // 대시보드의 연결 표/이벤트 목록을 
   eb.innerHTML = evList(ev); fb.innerHTML = flowTable(fl);
   document.querySelectorAll(".ev").forEach(e => e.onclick = async () => { selEvent = +e.dataset.id; await ack(selEvent); V.dash(); });
 }
-function evRow(e) { return `<div class="ev" data-id="${e.id}"><div style="font-size:22px">${e.severity === "정보" ? "ℹ️" : e.severity === "주의" ? "⚠️" : "🚨"}</div><div style="min-width:0"><b>${esc(e.title || e.rule_id)}</b><div class="sub">${esc(e.summary).slice(0, 70)}</div></div><div class="tm">${fmtHM(e.last_seen)}<br>${sevTag(e.severity)}</div></div>`; }
+function evRow(e) { return `<div class="ev" data-id="${e.id}"><div style="min-width:0"><b>${esc(e.title || e.rule_id)}</b><div class="sub">${esc(e.summary).slice(0, 70)}</div></div><div class="tm">${fmtHM(e.last_seen)}<br>${sevTag(e.severity)}</div></div>`; }
 function flowTable(fl) {
   if (!fl.length) return '<div class="empty">활성 연결 없음</div>';
   return `<table><tr><th>프로세스</th><th>로컬</th><th>원격 (도메인)</th><th>프로토콜</th><th>전송량</th><th>매핑</th></tr>${fl.map(f => `<tr><td>${esc(f.process_name)}</td><td class="mono">${esc(f.local_ip)}${f.local_port ? ":" + f.local_port : ""}</td><td>${esc(f.remote_ip)}:${f.remote_port}${f.remote_name ? `<div class="muted" style="font-size:11px">${esc(f.remote_name)}</div>` : ""}</td><td>${esc(f.protocol)}${f.l7 ? " / " + esc(f.l7) : ""}</td><td>${fmtB(f.bytes_in + f.bytes_out)} <span class="muted">(↓${fmtB(f.bytes_in)} ↑${fmtB(f.bytes_out)})</span></td><td><span class="tag ${f.process_confidence === "높음" ? "t-ok" : "t-mute"}">${esc(f.process_confidence)}</span></td></tr>`).join("")}</table>`;
@@ -168,18 +181,18 @@ function evDetail(e) {
   return `<div class="row"><b style="font-size:16px">${esc(e.title)} (${esc(e.rule_id)})</b>${sevTag(e.severity)}<span class="tag t-mute">${e.score}/100</span><span class="tag t-mute">${esc(e.status)}</span></div>
   <div class="grid evd" style="margin:10px 0 0"><div>
    <dl class="kv"><dt>발생 시각</dt><dd>${fmtT(e.first_seen)}${e.count > 1 ? ` (반복 ${e.count}회, 마지막 ${fmtT(e.last_seen)})` : ""}</dd><dt>로컬/외부</dt><dd>${esc(e.local_ip || "-")} ↔ ${esc(e.remote_ip || "-")}${e.remote_port ? ":" + e.remote_port : ""}</dd><dt>프로세스</dt><dd>${esc(e.process || "미확인")}${(o.process_info || []).map(pi => `<div style="margin-top:4px"><span class="mono" title="${esc(pi.path)}">${esc(pi.path || "경로 미확인")}</span> ${signTag(pi)}</div>`).join("")}</dd><dt>요약</dt><dd>${esc(e.summary)}</dd>
-   <dt>PCAP</dt><dd>${e.pcap_path ? `<a href="/api/events/${e.id}/pcap" style="color:var(--accent)">⬇ 증거 PCAP 내보내기</a>` : '<span class="muted">없음 (캡처 중이 아니거나 추출 전)</span>'}</dd></dl></div>
-   <div><div class="box"><h4>① 관측된 사실</h4><div class="mono">${esc(JSON.stringify(ob)).slice(0, 400)}</div></div>
-   <div class="box"><h4>② 점수 근거</h4>${(o.scoring || []).map(s => `${esc(s.signal)} <b>${s.weight > 0 ? "+" : ""}${s.weight}</b>`).join("<br>")}</div>
-   <div class="box"><h4>③ 오탐 가능성</h4>${esc(o.false_positive_note)}</div><div class="box"><h4>④ 권장 확인 사항</h4>${esc(o.advice)}</div>${o.attack && o.attack.id !== "-" ? `<div class="box"><h4>⑥ 해킹 기법 분류 (MITRE ATT&CK)</h4><b>${esc(o.attack.id)} · ${esc(o.attack.name)}</b> <span class="tag t-mute">${esc(o.attack.tactic)}</span><br>${esc(o.attack.explain)}<div class="muted" style="font-size:12px">참고용 분류이며 실제 공격을 확정하지 않습니다.</div></div>` : ""}${e.remote_ip ? `<div class="box" id="geoBox" data-ip="${esc(e.remote_ip)}"><h4>⑤ 외부 IP 정보 (${esc(e.remote_ip)})</h4><span class="muted">조회 중…</span></div>` : ""}</div></div>
-  <div class="bar" style="margin:8px 0 0"><select id="stSel">${["미확인", "확인 중", "정상", "조치 완료"].map(s => `<option ${s === e.status ? "selected" : ""}>${s}</option>`).join("")}</select><button id="stBtn" data-id="${e.id}">상태 저장</button></div>
-  ${allowBox(e)}<div class="box" id="histBox" data-id="${e.id}" data-t="${e.first_seen}"><h4>⑧ 처리 이력</h4><span class="muted">불러오는 중…</span></div>`;
+   <dt>PCAP</dt><dd>${e.pcap_path ? `<a href="/api/events/${e.id}/pcap" style="color:var(--accent)">증거 PCAP 내보내기</a>` : '<span class="muted">없음 (캡처 중이 아니거나 추출 전)</span>'}</dd></dl></div>
+   <div><div class="box"><h4>관측된 사실</h4><div class="mono">${esc(JSON.stringify(ob)).slice(0, 400)}</div></div>
+   <div class="box"><h4>점수 근거</h4>${(o.scoring || []).map(s => `${esc(s.signal)} <b>${s.weight > 0 ? "+" : ""}${s.weight}</b>`).join("<br>")}</div>
+   <div class="box"><h4>오탐 가능성</h4>${esc(o.false_positive_note)}</div><div class="box"><h4>권장 확인 사항</h4>${esc(o.advice)}</div>${o.attack && o.attack.id !== "-" ? `<div class="box"><h4>해킹 기법 분류 (MITRE ATT&CK)</h4><b>${esc(o.attack.id)} · ${esc(o.attack.name)}</b> <span class="tag t-mute">${esc(o.attack.tactic)}</span><br>${esc(o.attack.explain)}<div class="muted" style="font-size:12px">참고용 분류이며 실제 공격을 확정하지 않습니다.</div></div>` : ""}${e.remote_ip ? `<div class="box" id="geoBox" data-ip="${esc(e.remote_ip)}"><h4>외부 IP 정보 (${esc(e.remote_ip)})</h4><span class="muted">조회 중…</span></div>` : ""}</div></div>
+  <div class="bar" style="margin:10px 0"><select id="stSel">${["미확인", "확인 중", "정상", "조치 완료"].map(s => `<option ${s === e.status ? "selected" : ""}>${s}</option>`).join("")}</select><button id="stBtn" data-id="${e.id}">상태 저장</button></div>
+  ${allowBox(e)}<div class="box" id="histBox" data-id="${e.id}" data-t="${e.first_seen}"><h4>처리 이력</h4><span class="muted">불러오는 중…</span></div>`;
 }
 function bindDetail() {
   const gb = $("#geoBox");
-  if (gb) { const ip = gb.dataset.ip; Promise.all([api("/api/ipinfo/" + ip), api("/api/ipreputation/" + ip)]).then(([g, r]) => { gb.innerHTML = `<h4>⑤ 외부 IP 정보 (${esc(ip)})</h4>` + geoHtml(g) + (repHtml(r) ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">${repHtml(r)}</div>` : ""); }).catch(() => { }); }
+  if (gb) { const ip = gb.dataset.ip; Promise.all([api("/api/ipinfo/" + ip), api("/api/ipreputation/" + ip)]).then(([g, r]) => { gb.innerHTML = `<h4>외부 IP 정보 (${esc(ip)})</h4>` + geoHtml(g) + (repHtml(r) ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">${repHtml(r)}</div>` : ""); }).catch(() => { }); }
   const hb = $("#histBox");
-  if (hb) api(`/api/events/${hb.dataset.id}/history`).then(h => { hb.innerHTML = `<h4>⑧ 처리 이력</h4>` + [`<div>${fmtT(+hb.dataset.t)} · 탐지됨 <span class="muted">(시스템)</span></div>`, ...h.map(x => `<div>${fmtT(x.ts)} · ${fmtAudit({ action: x.action, detail: x.detail, target_type: "event", target_id: "" })}</div>`)].join(""); }).catch(() => { });
+  if (hb) api(`/api/events/${hb.dataset.id}/history`).then(h => { hb.innerHTML = `<h4>처리 이력</h4>` + [`<div>${fmtT(+hb.dataset.t)} · 탐지됨 <span class="muted">(시스템)</span></div>`, ...h.map(x => `<div>${fmtT(x.ts)} · ${fmtAudit({ action: x.action, detail: x.detail, target_type: "event", target_id: "" })}</div>`)].join(""); }).catch(() => { });
   const b = $("#stBtn"); if (b) b.onclick = async () => { await api("/api/events/" + b.dataset.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: $("#stSel").value, source: "ui" }) }); toast("상태를 저장했습니다"); render(); };
   const ab = $("#alBtn"); if (ab) ab.onclick = async () => {
     const o = $("#alScope").selectedOptions[0], days = $("#alDays").value;
@@ -187,7 +200,7 @@ function bindDetail() {
 }
 function draw() {
   if (page !== "dash" || !stats) return; const s = stats.series.slice(-120), cv = $("#chart"); if (!cv) return;
-  lineChart(cv, [{ data: s.map(r => r[2]), color: cssv("--accent"), labels: s.map(r => { const d = new Date(r[0] * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }) }, { data: s.map(r => r[3]), color: cssv("--blue") }]);
+  lineChart(cv, [{ data: s.map(r => r[2]), color: cssv("--accent"), labels: s.map(r => { const d = new Date(r[0] * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }) }, { data: s.map(r => r[3]), color: cssv("--send") }]);
   const d = $("#donut"); if (d) donut(d, protoParts(stats));
 }
 
@@ -202,21 +215,21 @@ const bodyHtml = d => {
 };
 V.packets = async () => {
   const f = V._pf = V._pf || { proto: "", ip: "", port: "", direction: "", q: "" };
-  $("#view").innerHTML = `<div class="card"><h3>실시간 패킷 <small>(최근 약 20,000개 · 1초마다 갱신 · 패킷을 누르면 자동으로 일시정지 · 원본 패킷은 DB에 저장하지 않음)</small></h3><div class="bar">
+  $("#view").innerHTML = `<div class="card"><p class="note">최근 약 20,000개 · 1초마다 갱신 · 패킷을 누르면 자동으로 일시정지 · 원본 패킷은 DB에 저장하지 않음</p><div class="bar">
    <select id="fp"><option value="">프로토콜 전체</option>${["TCP", "UDP", "DNS", "TLS", "HTTP", "ICMP", "ARP", "DHCP", "QUIC"].map(x => `<option ${f.proto === x ? "selected" : ""}>${x}</option>`).join("")}</select>
    <select id="fd"><option value="">방향 전체</option><option value="out" ${f.direction === "out" ? "selected" : ""}>송신</option><option value="in" ${f.direction === "in" ? "selected" : ""}>수신</option></select>
-   <input id="fi" placeholder="IP" value="${esc(f.ip)}"><input id="fo" placeholder="포트" size="6" value="${esc(f.port)}"><input id="fq" placeholder="검색" value="${esc(f.q)}"><button id="fgo" class="primary">적용</button><button id="fpause">⏸ 일시정지</button><span class="muted" id="fstat"></span></div>
-   <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px"><div id="plist" style="max-height:62vh;overflow:auto"></div><div id="pdet" class="muted" style="max-height:62vh;overflow:auto;min-width:0">패킷을 선택하면 한국어 설명이 표시됩니다.</div></div></div>`;
+   <input id="fi" placeholder="IP" value="${esc(f.ip)}"><input id="fo" placeholder="포트" size="6" value="${esc(f.port)}"><input id="fq" placeholder="검색" value="${esc(f.q)}"><button id="fgo" class="primary">적용</button><button id="fpause">일시정지</button><span class="muted" id="fstat"></span></div>
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px"><div id="plist" style="height:calc(100vh - 215px);min-height:300px;overflow:auto"></div><div id="pdet" class="muted" style="height:calc(100vh - 215px);min-height:300px;overflow:auto;min-width:0">패킷을 선택하면 한국어 설명이 표시됩니다.</div></div></div>`;
   const go = () => { Object.assign(f, { proto: $("#fp").value, direction: $("#fd").value, ip: $("#fi").value, port: $("#fo").value, q: $("#fq").value }); load(true); };
   ["#fi", "#fo", "#fq"].forEach(x => $(x).onkeydown = e => { if (e.key === "Enter") go(); });
   $("#fgo").onclick = go;
-  const setPause = v => { V._ppause = v; $("#fpause").textContent = v ? "▶ 다시 시작" : "⏸ 일시정지"; };
+  const setPause = v => { V._ppause = v; $("#fpause").textContent = v ? "다시 시작" : "일시정지"; };
   $("#fpause").onclick = () => { setPause(!V._ppause); if (!V._ppause) load(); };
   setPause(false);
   const load = async force => {
     if (page !== "packets" || (V._ppause && force !== true)) return; const qs = new URLSearchParams({ limit: 1000, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
     const ps = await api("/api/packets?" + qs);
-    $("#plist").innerHTML = ps.length ? `<table><tr><th>시각</th><th>방향</th><th>출발지</th><th>목적지</th><th>도메인</th><th>프로토콜</th><th>크기</th><th>프로세스</th></tr>${ps.map(p => `<tr class="click" data-id="${p.id}"><td>${fmtHM(p.ts)}</td><td>${p.direction === "out" ? "↑" : p.direction === "in" ? "↓" : "·"}</td><td class="mono">${esc(p.src)}${p.sport ? ":" + p.sport : ""}</td><td class="mono">${esc(p.dst)}${p.dport ? ":" + p.dport : ""}</td><td class="mono">${esc(p.remote_name || (p.remote_guess ? p.remote_guess + " (추정)" : ""))}</td><td>${esc(p.l7 || p.proto)}</td><td>${p.length}</td><td>${esc(p.process || "미확인")}</td></tr>`).join("")}</table>` : `<div class="empty">${Object.values(f).some(Boolean) ? "조건에 맞는 패킷이 최근 버퍼에 없습니다. 해당 사이트에 다시 접속해 보세요." : "표시할 패킷이 없습니다 (캡처 상태를 확인하세요)"}</div>`;
+    $("#plist").innerHTML = ps.length ? `<table><tr><th>시각</th><th>방향</th><th>출발지</th><th>목적지</th><th>도메인</th><th>프로토콜</th><th>크기</th><th>프로세스</th></tr>${ps.map(p => `<tr class="click" data-id="${p.id}"><td>${fmtHM(p.ts)}</td><td>${p.direction === "out" ? "↑" : p.direction === "in" ? "↓" : "·"}</td><td class="mono">${esc(p.src)}${p.sport ? ":" + p.sport : ""}</td><td class="mono">${esc(p.dst)}${p.dport ? ":" + p.dport : ""}</td><td class="mono" title="${esc(p.remote_name || p.remote_guess || "")}">${esc(p.remote_name || (p.remote_guess ? p.remote_guess + " (추정)" : ""))}</td><td>${esc(p.l7 || p.proto)}</td><td>${p.length}</td><td title="${esc(p.process || "")}">${esc(p.process || "미확인")}</td></tr>`).join("")}</table>` : `<div class="empty">${Object.values(f).some(Boolean) ? "조건에 맞는 패킷이 최근 버퍼에 없습니다. 해당 사이트에 다시 접속해 보세요." : "표시할 패킷이 없습니다 (캡처 상태를 확인하세요)"}</div>`;
     const skip = !Object.values(f).some(Boolean) && !force && V._plast && ps.length ? Math.max(0, ps[ps.length - 1].id - V._plast - 1) : 0;
     V._plast = ps.length ? ps[0].id : 0;
     $("#fstat").textContent = ps.length ? `${skip ? `너무 빨라 화면에서 건너뜀 ${skip}개(검색으로 찾을 수 있음) · ` : ""}${ps.length}개 표시 · 최신 ${Math.max(0, Math.round(Date.now() / 1000 - ps[0].ts))}초 전 · 표시 범위 약 ${Math.round(Math.max(0, ps[0].ts - ps[ps.length - 1].ts))}초 분량` : "";
@@ -229,13 +242,13 @@ V.packets = async () => {
   V._plast = 0; await load(); startTimer(load, 1000);
 };
 V.conns = async () => {
-  $("#view").innerHTML = `<div class="card"><h3>연결 및 세션 <small>(활성은 실시간, 기록은 DB에 저장된 최근 24시간)</small></h3><div class="bar"><select id="cm"><option value="live">활성 연결</option><option value="hist">최근 24시간 기록</option></select><input id="cq" placeholder="IP/도메인 검색"><select id="cp"><option value="">전체</option><option>TCP</option><option>UDP</option><option>ICMP</option></select></div><div id="ct"></div></div>`;
+  $("#view").innerHTML = `<div class="card"><p class="note">활성은 실시간, 기록은 DB에 저장된 최근 24시간</p><div class="bar"><select id="cm"><option value="live">활성 연결</option><option value="hist">최근 24시간 기록</option></select><input id="cq" placeholder="IP/도메인 검색"><select id="cp"><option value="">전체</option><option>TCP</option><option>UDP</option><option>ICMP</option></select></div><div id="ct"></div></div>`;
   const load = async () => { if (page !== "conns") return; $("#ct").innerHTML = flowTable(await api(`/api/flows${$("#cm").value === "hist" ? "/history" : ""}?limit=300&q=${encodeURIComponent($("#cq").value)}&proto=${$("#cp").value}`)); };
   $("#cq").oninput = $("#cp").onchange = $("#cm").onchange = load; await load(); startTimer(load, 3000);
 };
 V.procs = async () => {
   const load = async () => { if (page !== "procs") return; const ps = await api("/api/processes");
-    $("#view").innerHTML = `<div class="card"><h3>프로세스별 통신 <small>(best effort — 짧은 연결/권한 부족 시 '미확인')</small></h3><table><tr><th>프로세스</th><th>경로</th><th>코드 서명</th><th>연결 수</th><th>목적지 수</th><th>수신</th><th>송신</th><th>최초</th><th>마지막</th><th>주요 목적지</th></tr>${ps.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="mono" style="max-width:260px" title="${esc(p.path)}">${esc(p.path || "경로 미확인")}</td><td>${p.name === "미확인" ? "-" : signTag(p)}</td><td>${p.flows}</td><td>${p.dest_count}</td><td>${fmtB(p.bytes_in)}</td><td>${fmtB(p.bytes_out)}</td><td>${fmtHM(p.first_seen)}</td><td>${fmtHM(p.last_seen)}</td><td class="muted" title="${esc(p.destinations.join(", "))}">${esc(p.destinations.slice(0, 3).join(", "))}</td></tr>`).join("")}</table></div>`; };
+    $("#view").innerHTML = `<div class="card"><p class="note">연결 시점에 추정합니다. 짧은 연결/권한 부족 시 '미확인'</p><table><tr><th>프로세스</th><th>경로</th><th>코드 서명</th><th>연결 수</th><th>목적지 수</th><th>수신</th><th>송신</th><th>최초</th><th>마지막</th><th>주요 목적지</th></tr>${ps.map(p => `<tr><td style="max-width:165px" title="${esc(p.name)}"><b>${esc(p.name)}</b></td><td class="mono" style="max-width:140px" title="${esc(p.path)}">${esc(p.path || "경로 미확인")}</td><td>${p.name === "미확인" ? "-" : signTag(p)}</td><td>${p.flows}</td><td>${p.dest_count}</td><td>${fmtB(p.bytes_in)}</td><td>${fmtB(p.bytes_out)}</td><td>${fmtHM(p.first_seen)}</td><td>${fmtHM(p.last_seen)}</td><td class="muted" style="max-width:145px" title="${esc(p.destinations.join(", "))}">${esc(p.destinations.slice(0, 3).join(", "))}</td></tr>`).join("")}</table></div>`; };
   await load(); startTimer(load, 5000);
 };
 V.events = async () => {
@@ -244,10 +257,10 @@ V.events = async () => {
   const load = async () => { if (page !== "events") return; Object.assign(f, { severity: $("#es")?.value ?? f.severity, rule: $("#er")?.value ?? f.rule, status: $("#et")?.value ?? f.status, q: $("#eq")?.value ?? f.q, info: $("#eil") ? $("#eil").checked : f.info });
     const { info, ...qs } = f; if (!info && !qs.severity && !qs.rule) qs.hide_info = 1;       // 기본은 참고용(정보) 이벤트 숨김
     const evs = await api("/api/events?" + new URLSearchParams(Object.fromEntries(Object.entries(qs).filter(([, v]) => v)))); const cur = V._ecur && evs.find(e => e.id === V._ecur) ? await api("/api/events/" + V._ecur) : null;
-    $("#elist").innerHTML = evs.length ? `<table><tr><th>시각</th><th>등급</th><th>규칙</th><th>요약</th><th>상태</th><th>PCAP</th></tr>${evs.map(e => `<tr class="click ${e.id === V._ecur ? "sel" : ""}" data-id="${e.id}"><td>${fmtHM(e.last_seen)}</td><td>${sevTag(e.severity)}</td><td>${esc(e.rule_id)}</td><td class="sum" title="${esc(e.summary)}">${esc(e.summary).slice(0, 40)}${e.count > 1 ? ` ×${e.count}` : ""}</td><td>${esc(e.status)}</td><td>${e.pcap_path ? "📎" : ""}</td></tr>`).join("")}</table>` : '<div class="empty">이벤트가 없습니다</div>';
+    $("#elist").innerHTML = evs.length ? `<table><tr><th>시각</th><th>등급</th><th>규칙</th><th>요약</th><th>상태</th><th>PCAP</th></tr>${evs.map(e => `<tr class="click ${e.id === V._ecur ? "sel" : ""}" data-id="${e.id}"><td>${fmtHM(e.last_seen)}</td><td>${sevTag(e.severity)}</td><td>${esc(e.rule_id)}</td><td class="sum" title="${esc(e.summary)}">${esc(e.summary).slice(0, 40)}${e.count > 1 ? ` ×${e.count}` : ""}</td><td>${esc(e.status)}</td><td>${e.pcap_path ? "있음" : ""}</td></tr>`).join("")}</table>` : '<div class="empty">이벤트가 없습니다</div>';
     $("#edet").innerHTML = cur ? evDetail(cur) : '<div class="empty">이벤트를 선택하세요</div>'; bindDetail();
     document.querySelectorAll("#elist tr.click").forEach(r => r.onclick = async () => { V._ecur = +r.dataset.id; await ack(V._ecur); load(); }); };
-  $("#view").innerHTML = `<div class="card"><h3>보안 이벤트</h3><div class="bar">${sel("es", ["정보", "주의", "높음", "긴급"], f.severity)}${sel("er", ["PORTSCAN-001", "DNS-001", "DNS-002", "ARP-001", "FLOW-001", "TRAFFIC-001", "BEACON-001", "TCP-001", "BRUTE-001", "HOSTSWEEP-001", "SUSPORT-001", "CLEARTEXT-001", "CRED-001"], f.rule)}${sel("et", ["미확인", "확인 중", "정상", "조치 완료"], f.status)}<input id="eq" placeholder="검색" value="${esc(f.q)}"><label class="muted"><input type="checkbox" id="eil" ${f.info ? "checked" : ""}> 정보 등급 포함</label><button class="primary" id="ego">조회</button><button id="eack">모두 확인 처리</button></div>
+  $("#view").innerHTML = `<div class="card"><div class="bar">${sel("es", ["정보", "주의", "높음", "긴급"], f.severity)}${sel("er", ["PORTSCAN-001", "DNS-001", "DNS-002", "ARP-001", "FLOW-001", "TRAFFIC-001", "BEACON-001", "TCP-001", "BRUTE-001", "HOSTSWEEP-001", "SUSPORT-001", "CLEARTEXT-001", "CRED-001"], f.rule)}${sel("et", ["미확인", "확인 중", "정상", "조치 완료"], f.status)}<input id="eq" placeholder="검색" value="${esc(f.q)}"><label class="muted"><input type="checkbox" id="eil" ${f.info ? "checked" : ""}> 정보 등급 포함</label><button class="primary" id="ego">조회</button><button id="eack">모두 확인 처리</button></div>
    <div class="grid" style="margin:0;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:stretch"><div style="position:relative;min-height:420px"><div id="elist" style="position:absolute;inset:0;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 6px"></div></div><div id="edet"></div></div></div>
    <div class="card"><h3>예외 추천 <small>(반복되거나 '정상'으로 표시한 이벤트 — 오탐 후보)</small></h3><div id="sug"></div></div>
    <div class="card"><h3>예외 목록 <small>(걸러낸 건수 포함)</small></h3><div id="al"></div></div>
@@ -273,7 +286,7 @@ V.network = async () => {
   const lb = $("#locBtn"); if (lb) lb.onclick = async () => { try { const r = await api("/api/wifi/request-location", { method: "POST" }); toast(r.detail); } catch (e) { toast(e.message); } };
 };
 V.scan = async () => {
-  $("#view").innerHTML = `<div class="card"><h3>주변 Wi-Fi <small>(신호 센 순 · 결과는 저장하지 않습니다)</small></h3>
+  $("#view").innerHTML = `<div class="card"><p class="note">신호 센 순 · 결과는 저장하지 않습니다</p>
    <div class="bar"><button class="primary" id="rescan">다시 검색</button><span class="muted" id="scanInfo"></span></div><div id="scanList"></div></div>`;
   const load = async () => {
     const btn = $("#rescan"); btn.disabled = true; $("#scanInfo").textContent = "검색 중… (몇 초 걸립니다)";
@@ -282,7 +295,7 @@ V.scan = async () => {
       const nets = r.networks, noName = r.location_status !== "authorized", same = nets.filter(n => n.same_channel && !n.connected).length;
       $("#scanInfo").textContent = `${nets.length}개 발견 (공개 ${nets.filter(n => n.access === "공개").length}개)` + (nets.some(n => n.connected) ? ` · 내 채널을 같이 쓰는 AP ${same}개` : "") + (r.error ? ` · ${r.error}` : "") + (noName ? " · 이름(SSID)은 위치 권한이 있어야 표시됩니다" : "");
       const lv = { "안전": "t-ok", "주의": "t-주의", "취약": "t-긴급" };
-      $("#scanList").innerHTML = nets.length ? `<table><tr><th>이름 (SSID)</th><th>BSSID</th><th>신호</th><th>대역</th><th>채널</th><th>폭</th><th>접속</th><th>보안 방식</th><th>등급</th></tr>${nets.map(n => `<tr class="${n.connected ? "sel" : ""}"><td>${n.ssid ? esc(n.ssid) : `<span class="muted">${noName ? "미확인" : "(숨김)"}</span>`}${n.connected ? ' <span class="tag t-ok">연결 중</span>' : ""}</td><td class="mono">${esc(n.bssid || "-")}</td><td>${n.rssi} dBm <span class="muted">${sigLabel(n.rssi)}</span></td><td>${esc(n.band || "-")}</td><td>${n.channel ?? "-"}</td><td>${n.width ? n.width + " MHz" : "-"}</td><td>${n.access === "공개" ? "🔓" : n.access === "확인 불가" ? "❔" : "🔒"} ${esc(n.access)}</td><td>${esc(n.security)}</td><td><span class="tag ${lv[n.level]}">${esc(n.level)}</span></td></tr>`).join("")}</table>` : '<div class="empty">발견된 네트워크가 없습니다</div>';
+      $("#scanList").innerHTML = nets.length ? `<table><tr><th>이름 (SSID)</th><th>BSSID</th><th>신호</th><th>대역</th><th>채널</th><th>폭</th><th>접속</th><th>보안 방식</th><th>등급</th></tr>${nets.map(n => `<tr class="${n.connected ? "sel" : ""}"><td>${n.ssid ? esc(n.ssid) : `<span class="muted">${noName ? "미확인" : "(숨김)"}</span>`}${n.connected ? ' <span class="tag t-ok">연결 중</span>' : ""}</td><td class="mono">${esc(n.bssid || "-")}</td><td>${n.rssi} dBm <span class="muted">${sigLabel(n.rssi)}</span></td><td>${esc(n.band || "-")}</td><td>${n.channel ?? "-"}</td><td>${n.width ? n.width + " MHz" : "-"}</td><td>${n.access === "공개" ? `<span class="tag t-주의">공개</span>` : esc(n.access)}</td><td>${esc(n.security)}</td><td><span class="tag ${lv[n.level]}">${esc(n.level)}</span></td></tr>`).join("")}</table>` : '<div class="empty">발견된 네트워크가 없습니다</div>';
     } catch (e) { if (page === "scan") $("#scanInfo").textContent = e.message; }
     finally { btn.disabled = false; }
   };
@@ -323,8 +336,8 @@ V.enc = async () => {
     if (b.dataset.pk) { V._pf = { proto: "", ip: "", port: "", direction: "", q: b.dataset.pk }; location.hash = "packets"; return; }
     const host = b.dataset.ck; $("#echk").innerHTML = `<div class="box">${esc(host)} 점검 중…</div>`; let r;
     try { r = await api("/api/sitecheck", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ host }) }); } catch (x) { r = { host, grade: "확인 불가", items: [["오류", x.message, "bad"]] }; }
-    if (page !== "enc") return; const I = { ok: "✅", warn: "⚠️", bad: "❌", info: "ℹ️" };
-    $("#echk").innerHTML = `<div class="box"><h4>${esc(r.host)} ${tag(r.grade)}</h4>${r.items.map(x => `<div>${I[x[2]]} <b>${esc(x[0])}</b> ${esc(x[1])}</div>`).join("")}</div>`; };
+    if (page !== "enc") return; const I = { ok: ["t-ok", "정상"], warn: ["t-주의", "주의"], bad: ["t-높음", "위험"], info: ["t-mute", "참고"] };
+    $("#echk").innerHTML = `<div class="box"><h4>${esc(r.host)} ${tag(r.grade)}</h4>${r.items.map(x => `<div><span class="tag ${I[x[2]][0]}">${I[x[2]][1]}</span> <b>${esc(x[0])}</b> ${esc(x[1])}</div>`).join("")}</div>`; };
   const load = async () => {
     if (page !== "enc") return; d = await api("/api/encryption?hours=24"); if (page !== "enc") return;
     const n = v => d.sites.filter(x => x.verdict === v).length;
@@ -336,13 +349,13 @@ V.enc = async () => {
 };
 V.ips = async () => {
   const draw = async () => { if (page !== "ips") return; const rows = await api("/api/remote-ips");
-    $("#ipt").innerHTML = rows.length ? `<table class="hctr"><tr><th>외부 IP</th><th>도메인(관측)</th><th>국가 / 사업자</th><th>평판(AbuseIPDB)</th><th>프로세스</th><th>전송량</th><th></th></tr>${rows.map(r => `<tr><td class="mono">${esc(r.ip)}</td><td>${esc(r.name)}</td><td>${geoShort(r.geo)}</td><td>${repShort(r.rep)}</td><td>${esc(r.processes.join(", ") || "미확인")}</td><td>${fmtB(r.bytes)}</td><td><button data-ip="${esc(r.ip)}">조회</button></td></tr>`).join("")}</table>` : '<div class="empty">통신 중인 외부 IP 가 없습니다</div>';
+    $("#ipt").innerHTML = rows.length ? `<table class="hctr"><tr><th>외부 IP</th><th>도메인(관측)</th><th>국가 / 사업자</th><th>평판(AbuseIPDB)</th><th>프로세스</th><th>전송량</th><th></th></tr>${rows.map(r => `<tr><td class="mono">${esc(r.ip)}</td><td style="max-width:190px" title="${esc(r.name)}">${esc(r.name)}</td><td>${geoShort(r.geo)}</td><td>${repShort(r.rep)}</td><td style="max-width:150px" title="${esc(r.processes.join(", "))}">${esc(r.processes.join(", ") || "미확인")}</td><td>${fmtB(r.bytes)}</td><td><button data-ip="${esc(r.ip)}">조회</button></td></tr>`).join("")}</table>` : '<div class="empty">통신 중인 외부 IP 가 없습니다</div>';
     document.querySelectorAll("#ipt [data-ip]").forEach(b => b.onclick = () => look(b.dataset.ip)); V._ips = rows; };
   const look = async ip => { ip = ip.trim(); if (!ip) return; $("#ipr").innerHTML = '<span class="muted">조회 중…</span>';
     try { const g = await api("/api/ipinfo/" + encodeURIComponent(ip) + "?rdns=true"); const r = await api("/api/ipreputation/" + encodeURIComponent(ip)); $("#ipr").innerHTML = `<h3 class="mono">${esc(ip)}</h3>` + geoHtml(g) + (repHtml(r) ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${repHtml(r)}</div>` : ""); } catch (e) { $("#ipr").innerHTML = `<span class="banner">${esc(e.message)}</span>`; } draw(); };
-  $("#view").innerHTML = `<div class="card"><h3>IP 조회 <small>(어느 나라/사업자의 IP 인지)</small></h3><div class="bar"><input id="ipq" placeholder="예: 8.8.8.8" size="28"><button class="primary" id="ipgo">조회</button><button id="ipall">현재 통신 IP 전체 조회 (최대 20)</button></div>
+  $("#view").innerHTML = `<div class="card"><p class="note">어느 나라/사업자의 IP 인지</p><div class="bar"><input id="ipq" placeholder="예: 8.8.8.8" size="28"><button class="primary" id="ipgo">조회</button><button id="ipall">현재 통신 IP 전체 조회 (최대 20)</button></div>
    <div class="box" id="ipr"><span class="muted">IP 를 입력하세요.</span></div>
-   <p class="muted" style="font-size:12px">⚠ 조회하면 해당 IP 가 외부 서비스(위치: ipwho.is, 평판: AbuseIPDB — API 키 필요)로 전송됩니다. 결과는 캐시되며 호출 횟수가 제한됩니다. 국가/평판은 참고 정보이며 안전 여부를 보증하지 않습니다. 설정의 <span class="mono">enrichment</span> 로 끌 수 있습니다.</p></div>
+   <p class="muted" style="font-size:12px">조회하면 해당 IP 가 외부 서비스(위치: ipwho.is, 평판: AbuseIPDB — API 키 필요)로 전송됩니다. 결과는 캐시되며 호출 횟수가 제한됩니다. 국가/평판은 참고 정보이며 안전 여부를 보증하지 않습니다. 설정의 <span class="mono">enrichment</span> 로 끌 수 있습니다.</p></div>
    <div class="card"><h3>현재 통신 중인 외부 IP</h3><div id="ipt"></div></div>`;
   $("#ipgo").onclick = () => look($("#ipq").value); $("#ipq").onkeydown = e => { if (e.key === "Enter") look($("#ipq").value); };
   $("#ipall").onclick = async () => { const todo = (V._ips || []).filter(r => r.geo.status === "not_cached" || r.geo.status === "unavailable" || r.rep.status === "not_cached").slice(0, 20); for (const r of todo) { await api("/api/ipinfo/" + r.ip).catch(() => { }); await api("/api/ipreputation/" + r.ip).catch(() => { }); } draw(); };
@@ -351,7 +364,7 @@ V.ips = async () => {
 V.dns = async () => {
   const d = await api("/api/dns?hours=1");
   $("#view").innerHTML = `<div class="grid g2"><div class="card"><h3>상위 질의 도메인 <small>(최근 1시간)</small></h3><table class="hctr"><tr><th>도메인</th><th>횟수</th></tr>${d.top.map(r => `<tr><td>${esc(r.query_name)}</td><td>${r.n}</td></tr>`).join("") || '<tr><td colspan=2 class="empty">데이터 없음</td></tr>'}</table></div>
-  <div class="card"><h3>최근 DNS 이력</h3><div style="max-height:60vh;overflow:auto"><table class="hctr"><tr><th>시각</th><th>도메인</th><th>유형</th><th>결과</th></tr>${d.recent.map(r => `<tr><td>${fmtHM(r.observed_at)}</td><td>${esc(r.query_name)}</td><td>${esc(r.query_type)}</td><td>${esc(r.response_code || "질의")}</td></tr>`).join("")}</table></div><p class="muted">암호화 DNS(DoH/DoT)를 쓰는 앱의 질의는 보이지 않습니다.</p></div></div>`;
+  <div class="card"><h3>최근 DNS 이력</h3><div style="max-height:60vh;overflow:auto"><table class="hctr"><tr><th>시각</th><th>도메인</th><th>유형</th><th>결과</th></tr>${d.recent.map(r => `<tr><td>${fmtHM(r.observed_at)}</td><td style="max-width:140px" title="${esc(r.query_name)}">${esc(r.query_name)}</td><td>${esc(r.query_type)}</td><td>${esc(r.response_code || "질의")}</td></tr>`).join("")}</table></div><p class="muted">암호화 DNS(DoH/DoT)를 쓰는 앱의 질의는 보이지 않습니다.</p></div></div>`;
 };
 V.reports = async () => {
   const h = V._rh || 24, r = await api("/api/reports/summary?hours=" + h);

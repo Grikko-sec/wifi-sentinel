@@ -2,7 +2,7 @@
 # macOS .app 빌드 -> /Applications/WiFi Sentinel.app
 set -e
 cd "$(dirname "$0")"
-VERSION="${1:-1.0.0}"
+VERSION="${1:-1.0.1}"
 .venv/bin/pyinstaller --noconfirm --clean --windowed --name "WiFi Sentinel" --icon assets/icon.icns \
   --osx-bundle-identifier com.wifisentinel.app \
   --add-data "web:web" --add-data "assets/menubar.png:assets" --add-data "config/settings.example.yaml:config" --add-data ".env.example:." \
